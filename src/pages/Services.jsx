@@ -1,29 +1,31 @@
 import { Link } from "react-router-dom";
-import { BedDouble, Droplets, Shirt, Zap } from "lucide-react";
 import { PageHeader, Pill, btn, card, wrap } from "../components/ui";
+import CardImage from "../components/CardImage";
+import { SERVICE_IMAGES } from "../config/images";
 
 // No prices here on purpose: every laundry sets its own, and they're shown on the shop's page.
+// The pictures are the same ones the home page uses. Change them in src/config/images.js.
 const SERVICES = [
   {
-    icon: Droplets,
+    image: SERVICE_IMAGES.washFold,
     name: "Wash & fold",
     priced: "By the kilo",
     text: "Everyday clothes, bedding and towels, washed, dried and folded. The usual way to send a basket of laundry.",
   },
   {
-    icon: Shirt,
+    image: SERVICE_IMAGES.dryCleaning,
     name: "Dry cleaning",
     priced: "By the item",
     text: "Suits, dresses, coats and delicate fabrics that shouldn't go in a normal wash.",
   },
   {
-    icon: Zap,
+    image: SERVICE_IMAGES.ironing,
     name: "Ironing",
     priced: "By the item",
     text: "Shirts, trousers and work clothes pressed and returned ready to wear.",
   },
   {
-    icon: BedDouble,
+    image: SERVICE_IMAGES.bulky,
     name: "Duvets, curtains & bulky items",
     priced: "By the item",
     text: "The things that don't fit in a machine at home. Not every laundry takes these, so check the shop page.",
@@ -46,16 +48,14 @@ function Services() {
       </PageHeader>
 
       <div className={`${wrap} py-10 sm:py-14`}>
-        <div className="grid gap-5 sm:grid-cols-2">
-          {SERVICES.map(({ icon: Icon, name, priced, text }) => (
-            <div key={name} className={`${card} p-6 sm:p-7 flex gap-5`}>
-              <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-blue-50 text-blue-600 shrink-0">
-                <Icon size={24} />
-              </span>
-              <div>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {SERVICES.map(({ image, name, priced, text }) => (
+            <div key={name} className={`${card} overflow-hidden flex flex-col`}>
+              <CardImage src={image} ratio="aspect-[3/2]" />
+              <div className="p-6 flex flex-col flex-1">
                 <h2 className="text-lg font-extrabold text-slate-900">{name}</h2>
-                <p className="text-slate-600 mt-1.5 leading-relaxed">{text}</p>
-                <div className="mt-3"><Pill>{priced}</Pill></div>
+                <p className="text-slate-600 mt-1.5 leading-relaxed flex-1">{text}</p>
+                <div className="mt-4"><Pill>{priced}</Pill></div>
               </div>
             </div>
           ))}
@@ -84,4 +84,3 @@ function Services() {
 }
 
 export default Services;
-

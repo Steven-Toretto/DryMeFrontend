@@ -5,11 +5,12 @@ import { createOrder, getPickupSlots, getProfile, getServices, getShop } from ".
 import { AuthContext } from "../context/AuthContext";
 import { btn, card, wrap } from "../components/ui";
 import { kes } from "../components/walletFormat";
-import { DetailsStep, ReviewStep, ServiceStep, StepHeader, TimeStep } from "../components/BookingSteps";
+import { DetailsStep, ItemsStep, ReviewStep, StepHeader, TimeStep } from "../components/BookingSteps";
 import {
-  LOAD_SIZES, addressError, clearDraft, cleanPhone, estimateTotal, findSlot, loadDraft,
+  LOAD_SIZES, addressError, clearDraft, cleanPhone, estimateTotal, findSlot, lineReady, loadDraft,
   nearestLoadSize, phoneError, readableError, saveDraft,
 } from "../components/bookingFormat";
+import { rateText } from "../components/serviceCategories";
 import { reverseGeocode } from "../utils/reverseGeocode";
 
 // The server's list of bookable days and windows, as a ready-to-store state.
@@ -23,10 +24,13 @@ async function readSlots() {
 }
 
 const EMPTY_FORM = {
-  serviceId: "", loadSize: "", quantity: 1,
+  lines: [],            // [{ serviceId, loadSize, quantity }], one per service the customer added
+  category: "",
   address: "", phone: "", notes: "",
   date: "", slot: "",
 };
+
+const newLine = (serviceId) => ({ serviceId, loadSize: "", quantity: 1 });
 
 /**
  * Book a pickup, one question at a time.
@@ -35,6 +39,9 @@ const EMPTY_FORM = {
  * The step lives in the URL (?step=2), so the phone's Back button walks back through the steps instead of
  * leaving the page. A step can only be reached once the ones before it are filled in. Signing in happens at
  * the very end: the answers are kept for the trip to the login page and back.
+ *
+ * One order is created per service line (each has its own weigh-in, payment and wallet credit on the server).
+ * Lines that were already booked are remembered, so retrying after a failure never books them twice.
  */
 function BookPickup() {
   const { id } = useParams();
@@ -51,7 +58,11 @@ function BookPickup() {
 
   // ---------- the answers (restored if the customer just came back from signing in) ----------
   const [restored] = useState(() => loadDraft(id));
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...(restored?.form || {}) }));
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    ...(restored?.form || {}),
+    lines: Array.isArray(restored?.form?.lines) ? restored.form.lines : [],
+  }));
   const [pin, setPin] = useState(restored?.pin || null);          // { lat, lng }
   const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState("");
@@ -65,9 +76,23 @@ function BookPickup() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [timeProblem, setTimeProblem] = useState(false);
+  const [placed, setPlaced] = useState([]);                       // serviceIds that already became orders
   const [booked, setBooked] = useState(false);
 
   const setField = (name, value) => setForm((f) => ({ ...f, [name]: value }));
+
+  // ---------- the lines (services the customer added) ----------
+  const updateLine = (serviceId, patch) =>
+    setForm((f) => ({ ...f, lines: f.lines.map((l) => (l.serviceId === serviceId ? { ...l, ...patch } : l)) }));
+
+  const addLine = (serviceId) => {
+    setShowErrors(false);
+    setForm((f) => (f.lines.some((l) => l.serviceId === serviceId) ? f : { ...f, lines: [...f.lines, newLine(serviceId)] }));
+  };
+  const removeLine = (serviceId) => {
+    setShowErrors(false);
+    setForm((f) => ({ ...f, lines: f.lines.filter((l) => l.serviceId !== serviceId) }));
+  };
 
   // ---------- load the shop and its services ----------
   useEffect(() => {
@@ -84,12 +109,12 @@ function BookPickup() {
         if (!restored) {
           const wanted = list.find((s) => String(s.id) === searchParams.get("service"));
           if (wanted) {
-            setForm((f) => ({
-              ...f,
+            const line = {
               serviceId: wanted.id,
               loadSize: wanted.pricing_type === "per_kg" ? nearestLoadSize(searchParams.get("weight"))?.key || "" : "",
               quantity: wanted.pricing_type === "per_item" ? Math.max(1, Number(searchParams.get("quantity")) || 1) : 1,
-            }));
+            };
+            setForm((f) => ({ ...f, lines: [line], category: "" }));
           }
         }
       } catch {
@@ -145,13 +170,15 @@ function BookPickup() {
   }, [token, restored]);
 
   // ---------- what's been answered ----------
-  const service = services.find((s) => String(s.id) === String(form.serviceId));
-  const perItem = service?.pricing_type === "per_item";
-  const total = estimateTotal(service, form);
+  const serviceOf = (serviceId) => services.find((s) => s.id === serviceId);
+  // Lines for services the shop has since removed are dropped quietly.
+  const lines = form.lines.filter((l) => serviceOf(l.serviceId));
+  const allPerItem = lines.length > 0 && lines.every((l) => serviceOf(l.serviceId).pricing_type === "per_item");
+  const total = lines.reduce((sum, l) => sum + (estimateTotal(serviceOf(l.serviceId), l) ?? 0), 0);
   const chosenSlot = findSlot(slots.days, form.date, form.slot);
   const errors = { address: addressError(form.address), phone: phoneError(form.phone) };
 
-  const step1Ok = Boolean(service) && total != null;
+  const step1Ok = lines.length > 0 && lines.every((l) => lineReady(serviceOf(l.serviceId), l));
   const step2Ok = !errors.address && !errors.phone;
   const step3Ok = Boolean(chosenSlot);
   const furthest = !step1Ok ? 1 : !step2Ok ? 2 : !step3Ok ? 3 : 4;
@@ -226,7 +253,7 @@ function BookPickup() {
     );
   };
 
-  // ---------- placing the order ----------
+  // ---------- placing the orders ----------
   const confirm = async () => {
     if (!token) {
       // Sign in last. Keep the answers for the trip to the login page and back.
@@ -238,23 +265,41 @@ function BookPickup() {
     setSubmitting(true);
     setSubmitError("");
     setTimeProblem(false);
+
+    const done = new Set(placed);
     try {
-      await createOrder({
-        shop_id: Number(id),
-        service_id: service.id,
-        ...(perItem ? { quantity: Number(form.quantity) } : { weight: LOAD_SIZES.find((s) => s.key === form.loadSize).kg }),
-        customer_notes: form.notes.trim() || null,
-        customer_phone: cleanPhone(form.phone),
-        customer_location: form.address.trim(),
-        pickup_date: form.date,
-        pickup_slot: form.slot,
-        ...(pin && { pickup_lat: pin.lat, pickup_lng: pin.lng }),
-      });
+      for (const line of lines) {
+        if (done.has(line.serviceId)) continue;             // booked on an earlier try
+
+        const s = serviceOf(line.serviceId);
+        const perItem = s.pricing_type === "per_item";
+        await createOrder({
+          shop_id: Number(id),
+          service_id: s.id,
+          ...(perItem
+            ? { quantity: Number(line.quantity) }
+            : { weight: LOAD_SIZES.find((size) => size.key === line.loadSize).kg }),
+          customer_notes: form.notes.trim() || null,
+          customer_phone: cleanPhone(form.phone),
+          customer_location: form.address.trim(),
+          pickup_date: form.date,
+          pickup_slot: form.slot,
+          ...(pin && { pickup_lat: pin.lat, pickup_lng: pin.lng }),
+        });
+        done.add(line.serviceId);
+      }
+      setPlaced([...done]);
       setBooked(true);
     } catch (err) {
+      setPlaced([...done]);
       const data = err.response?.data;
       const timeIssue = Boolean(data && typeof data === "object" && (data.pickup_slot || data.pickup_date));
-      setSubmitError(readableError(data) || "Couldn't place your order. Please try again.");
+      const reason = readableError(data) || "Couldn't place your order. Please try again.";
+      setSubmitError(
+        done.size > 0
+          ? `${done.size} of ${lines.length} booked. ${reason} Tap Confirm to try the rest. The ones already booked won't be booked again.`
+          : reason,
+      );
       setTimeProblem(timeIssue);
       if (timeIssue) refreshSlots();   // the list on screen is out of date
     } finally {
@@ -323,7 +368,10 @@ function BookPickup() {
               {shop.name} will collect your laundry {chosenSlot ? `${chosenSlot.text.replace(", ", " between ")}.` : "at the time you chose."}
             </p>
             <p className="text-sm text-slate-500 mt-2">
-              {perItem ? "You can pay from My Orders." : "You'll get a notification when the shop has weighed it, and you pay after that."}
+              {lines.length > 1 ? `Each service is its own order in My Orders, so you pay for each one there. ` : ""}
+              {allPerItem
+                ? "You can pay from My Orders."
+                : "You'll get a notification when the shop has weighed your laundry, and you pay after that."}
             </p>
             <Link to="/orders" className={`${btn.primary} mt-6`}>View my orders</Link>
           </div>
@@ -332,12 +380,19 @@ function BookPickup() {
     );
   }
 
-  const size = LOAD_SIZES.find((s) => s.key === form.loadSize);
   const reviewRows = [
     {
-      label: "Service",
-      value: service?.name,
-      sub: perItem ? `${form.quantity} × ${kes(service.price)}` : size ? `${size.label} load, about ${size.kg} kg` : "",
+      label: lines.length > 1 ? "Services" : "Service",
+      lines: lines.map((l) => {
+        const s = serviceOf(l.serviceId);
+        const size = LOAD_SIZES.find((x) => x.key === l.loadSize);
+        return {
+          name: s.name,
+          detail: s.pricing_type === "per_item"
+            ? `${l.quantity} × ${kes(s.price)}`
+            : `${size ? `${size.label} load, about ${size.kg} kg` : ""} · ${rateText(s)}`,
+        };
+      }),
       step: 1,
     },
     { label: "Pickup", value: chosenSlot?.text || "—", step: 3 },
@@ -353,18 +408,15 @@ function BookPickup() {
           <StepHeader step={step} shopName={shop.name} headingRef={headingRef} />
 
           {step === 1 && (
-            <ServiceStep
+            <ItemsStep
               services={services}
-              service={service}
-              onService={(serviceId) => {
-                setField("serviceId", serviceId);
-                setShowErrors(false);
-              }}
-              loadSize={form.loadSize}
-              onLoadSize={(key) => setField("loadSize", key)}
-              quantity={form.quantity}
-              onQuantity={(n) => setField("quantity", n)}
-              total={total}
+              lines={lines}
+              category={form.category}
+              onCategory={(key) => setField("category", key)}
+              onAdd={addLine}
+              onRemove={removeLine}
+              onLoadSize={(serviceId, loadSize) => updateLine(serviceId, { loadSize })}
+              onQuantity={(serviceId, quantity) => updateLine(serviceId, { quantity })}
               showErrors={showErrors}
             />
           )}
@@ -400,7 +452,7 @@ function BookPickup() {
               onReload={reloadSlots}
               expired={expired}
               showErrors={showErrors}
-              perItem={perItem}
+              perItem={allPerItem}
             />
           )}
 
@@ -408,7 +460,7 @@ function BookPickup() {
             <ReviewStep
               rows={reviewRows}
               totalText={kes(total)}
-              totalNote={perItem ? "" : "Weighed by the shop at pickup"}
+              totalNote={allPerItem ? "" : "Estimate. Weighed services are priced by the shop at pickup"}
               onEdit={goTo}
               onConfirm={confirm}
               submitting={submitting}
@@ -416,7 +468,7 @@ function BookPickup() {
               timeProblem={timeProblem}
               onChangeTime={() => goTo(3)}
               payNote={
-                perItem
+                allPerItem
                   ? "Nothing is charged now. You pay with M-Pesa from My Orders."
                   : "Nothing is charged now. The shop weighs your laundry at pickup, then you pay the final price from My Orders."
               }

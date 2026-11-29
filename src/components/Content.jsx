@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BedDouble, CalendarCheck, Droplets, Search, Shirt, Truck, WashingMachine, Zap } from "lucide-react";
 import { getFeaturedShops } from "../api";
+import { HOW_IT_WORKS_IMAGES, SERVICE_IMAGES } from "../config/images";
 import ShopCard from "./ShopCard";
+import CardImage from "./CardImage";
 import { Pill, SectionHead, btn, card, textLink, wrap } from "./ui";
 
 // ===========================
 // HOW IT WORKS
 // ===========================
 const STEPS = [
-  { icon: Search, title: "Find a laundry", text: "Browse laundries near you, see their services and what customers say." },
-  { icon: CalendarCheck, title: "Book a pickup", text: "Say how much you have and where to collect it. Pay with M-Pesa." },
-  { icon: WashingMachine, title: "They wash it", text: "The laundry confirms, collects and cleans. Follow every step." },
-  { icon: Truck, title: "Get it back", text: "Clean clothes returned to you. Leave a rating for the next customer." },
+  { image: HOW_IT_WORKS_IMAGES.find, title: "Find a Local Laundry", text: "Explore top-rated laundries in your area, view their services, and compare customer reviews." },
+  { image: HOW_IT_WORKS_IMAGES.book, title: "Book your pickup", text: "Choose your service, select a time that works for you, and a vendor near you handles the rest." },
+  { image: HOW_IT_WORKS_IMAGES.wash, title: "Cleaned with care", text: "Your items are sorted by fabric, professionally cleaned, pressed and folded by trusted vendors." },
+  { image: HOW_IT_WORKS_IMAGES.back, title: "Back at your door", text: "Delivered fresh and on time. Watch your order’s progress every step of the way until it’s back in your hands." },
 ];
 
 function HowItWorks() {
@@ -21,17 +22,19 @@ function HowItWorks() {
       <div className={wrap}>
         <SectionHead title="How DryMe works" text="Four simple steps from dirty laundry to clean clothes." />
 
-        <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map(({ icon: Icon, title, text }, i) => (
-            <li key={title} className="relative">
-              <span className="flex items-center justify-center w-[52px] h-[52px] rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 mb-5">
-                <Icon size={24} />
-              </span>
-              <h3 className="text-lg font-extrabold text-slate-900 mb-2">
-                <span className="text-blue-600 mr-1.5">{i + 1}.</span>
-                {title}
-              </h3>
-              <p className="text-[15px] text-slate-600 leading-relaxed">{text}</p>
+        <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(({ image, title, text }, i) => (
+            <li key={title} className={`${card} overflow-hidden flex flex-col`}>
+              <div className="relative">
+                <CardImage src={image} />
+                <span className="absolute top-3 left-3 w-8 h-8 rounded-full bg-blue-600 text-white text-sm font-extrabold flex items-center justify-center shadow-md">
+                  {i + 1}
+                </span>
+              </div>
+              <div className="p-5">
+                <h3 className="text-lg font-extrabold text-slate-900 mb-2">{title}</h3>
+                <p className="text-[15px] text-slate-600 leading-relaxed">{text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -44,10 +47,10 @@ function HowItWorks() {
 // WHAT LAUNDRIES OFFER (no made-up prices: every shop sets its own)
 // ===========================
 const SERVICES = [
-  { icon: Droplets, title: "Wash & fold", text: "Everyday clothes, bedding and towels, washed, dried and folded.", priced: "By the kilo" },
-  { icon: Shirt, title: "Dry cleaning", text: "Suits, dresses and coats that shouldn't go in a normal wash.", priced: "By the item" },
-  { icon: Zap, title: "Ironing", text: "Shirts and trousers pressed and ready to wear.", priced: "By the item" },
-  { icon: BedDouble, title: "Duvets & curtains", text: "The bulky things that won't fit in a machine at home.", priced: "By the item" },
+  { image: SERVICE_IMAGES.washFold, title: "Wash & fold", text: "Everyday clothes, bedding and towels, washed, dried and folded.", priced: "By the kilo" },
+  { image: SERVICE_IMAGES.dryCleaning, title: "Dry cleaning", text: "Suits, dresses and coats that shouldn't go in a normal wash.", priced: "By the item" },
+  { image: SERVICE_IMAGES.ironing, title: "Ironing", text: "Shirts and trousers pressed and ready to wear.", priced: "By the item" },
+  { image: SERVICE_IMAGES.bulky, title: "Duvets & curtains", text: "Heavy, oversized items deep-cleaned and returned fresh.", priced: "By the item" },
 ];
 
 function Services() {
@@ -60,14 +63,14 @@ function Services() {
         />
 
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {SERVICES.map(({ icon: Icon, title, text, priced }) => (
-            <div key={title} className={`${card} p-6 flex flex-col`}>
-              <span className="flex items-center justify-center w-11 h-11 rounded-xl bg-blue-50 text-blue-600 mb-4">
-                <Icon size={22} />
-              </span>
-              <h3 className="text-lg font-extrabold text-slate-900 mb-2">{title}</h3>
-              <p className="text-[15px] text-slate-600 leading-relaxed flex-1">{text}</p>
-              <div className="mt-4"><Pill>{priced}</Pill></div>
+          {SERVICES.map(({ image, title, text, priced }) => (
+            <div key={title} className={`${card} overflow-hidden flex flex-col`}>
+              <CardImage src={image} />
+              <div className="p-5 flex flex-col flex-1">
+                <h3 className="text-lg font-extrabold text-slate-900 mb-2">{title}</h3>
+                <p className="text-[15px] text-slate-600 leading-relaxed flex-1">{text}</p>
+                <div className="mt-4"><Pill>{priced}</Pill></div>
+              </div>
             </div>
           ))}
         </div>

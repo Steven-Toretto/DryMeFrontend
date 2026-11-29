@@ -83,9 +83,9 @@ function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-5 border-t border-blue-200 flex flex-col sm:flex-row gap-2 sm:justify-between text-[13px] text-slate-500">
+        <div className="mt-12 pt-5 border-t border-blue-200 flex flex-col sm:flex-row gap-2 text-[13px] text-slate-500">
           <span>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</span>
-          <span>Pay with M-Pesa · Kenya</span>
+          
         </div>
       </div>
     </footer>

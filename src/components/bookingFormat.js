@@ -44,6 +44,16 @@ export const estimateTotal = (service, { loadSize, quantity }) => {
   return size ? price * size.kg : null;
 };
 
+// Has the customer said how much of this service? (per item: a whole number >= 1; by weight: a load size)
+export const lineReady = (service, line) => {
+  if (!service || !line) return false;
+  if (service.pricing_type === "per_item") {
+    const count = Number(line.quantity);
+    return Number.isInteger(count) && count >= 1;
+  }
+  return LOAD_SIZES.some((size) => size.key === line.loadSize);
+};
+
 // ---------- days and times (Nairobi) ----------
 // "2026-11-02": today's date in Nairobi, whatever timezone the phone is set to.
 export const todayInNairobi = (now = new Date()) =>

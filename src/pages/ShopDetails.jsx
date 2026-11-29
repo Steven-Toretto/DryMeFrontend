@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MapPin, Star, Shirt, ArrowLeft } from "lucide-react";
+import { ChevronRight, MapPin, Star, Shirt, ArrowLeft } from "lucide-react";
 import { getServices, getShop, getShopReviews } from "../api";
 import { Pill, btn, card, textLink, wrap } from "../components/ui";
 import { shopImageUrl } from "../components/ShopCard";
-import { kes } from "../components/walletFormat";
+import { groupByCategory, pricingNote, rateText } from "../components/serviceCategories";
+import { CategoryArt, ServiceArt } from "../components/ServiceArt";
 
 function ShopDetails() {
   const { id } = useParams();
@@ -92,6 +93,7 @@ function ShopDetails() {
   const imageUrl = shopImageUrl(shop);
   const rated = Number(shop.review_count) > 0;
   const bookPath = `/shop/${id}/book`;
+  const categories = groupByCategory(services);
 
   return (
     <div className="bg-blue-50/60">
@@ -146,6 +148,33 @@ function ShopDetails() {
 
               <p className="mt-5 text-slate-700 leading-relaxed whitespace-pre-line">{shop.description}</p>
 
+              {categories.length > 0 && (
+                <section aria-labelledby="services-title" className="mt-8">
+                  <h2 id="services-title" className="text-xl font-extrabold text-slate-900">Services &amp; prices</h2>
+                  <div className="mt-4 space-y-5">
+                    {categories.map((group) => (
+                      <div key={group.key}>
+                        <h3 className="text-sm font-extrabold text-slate-900">{group.label}</h3>
+                        <ul className="mt-2 rounded-xl border border-blue-100 divide-y divide-blue-100 overflow-hidden">
+                          {group.services.map((s) => (
+                            <li key={s.id} className="flex items-center justify-between gap-4 px-4 py-3">
+                              <span className="flex items-center gap-3 min-w-0">
+                                <ServiceArt service={s} size={40} />
+                                <span className="min-w-0">
+                                  <span className="block text-sm font-semibold text-slate-900">{s.name}</span>
+                                  <span className="block text-xs text-slate-500">{pricingNote(s)}</span>
+                                </span>
+                              </span>
+                              <span className="text-sm font-bold text-slate-700 shrink-0">{rateText(s)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* map: the owner's real pin if they set one, otherwise an honest fallback */}
               {shop.lat && shop.lng ? (
                 <div className="mt-6 border border-blue-100 rounded-xl overflow-hidden">
@@ -189,25 +218,31 @@ function ShopDetails() {
           >
             <h2 className="text-2xl font-extrabold text-slate-900">Book a pickup</h2>
             <p className="text-sm text-slate-500 mt-1">
-              Four quick steps: pick a service, say where to collect, choose a time, confirm.
+              Four quick steps: choose your services, say where to collect, pick a time, confirm.
             </p>
 
             {services.length === 0 ? (
               <p className="mt-6 text-sm text-slate-500 text-center">This shop hasn't added any services yet.</p>
             ) : (
               <>
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Services</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 mt-6 mb-2">Choose a category</p>
                 <ul className="rounded-xl border border-blue-100 divide-y divide-blue-100 overflow-hidden">
-                  {services.map((s) => (
-                    <li key={s.id}>
+                  {categories.map((group) => (
+                    <li key={group.key}>
                       <Link
-                        to={`${bookPath}?service=${s.id}`}
-                        className="flex items-center justify-between gap-3 px-4 min-h-[52px] hover:bg-blue-50 transition"
+                        to={`${bookPath}?category=${group.key}`}
+                        className="flex items-center justify-between gap-3 px-4 min-h-[56px] hover:bg-blue-50 transition"
                       >
-                        <span className="text-sm font-semibold text-slate-900">{s.name}</span>
-                        <span className="text-sm text-slate-600 shrink-0">
-                          {kes(s.price)} / {s.pricing_type === "per_item" ? "item" : "kg"}
+                        <span className="flex items-center gap-3 min-w-0">
+                          <CategoryArt category={group.key} size={40} />
+                          <span className="min-w-0">
+                            <span className="block text-sm font-bold text-slate-900">{group.label}</span>
+                            <span className="block text-xs text-slate-500">
+                              {group.services.length} {group.services.length === 1 ? "service" : "services"}
+                            </span>
+                          </span>
                         </span>
+                        <ChevronRight size={18} className="text-blue-600 shrink-0" />
                       </Link>
                     </li>
                   ))}
@@ -215,8 +250,8 @@ function ShopDetails() {
 
                 <Link to={bookPath} className={`${btn.primary} w-full mt-5`}>Book a pickup</Link>
                 <p className="text-xs text-slate-500 text-center mt-3 leading-relaxed">
-                  Nothing is charged when you book. You pay with M-Pesa from My Orders: for laundry sold by weight,
-                  after the shop has weighed it.
+                  Nothing is charged when you book. The shop weighs your laundry when it collects it, then you see the
+                  final price and pay with M-Pesa from My Orders.
                 </p>
               </>
             )}

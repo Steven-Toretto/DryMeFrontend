@@ -1,9 +1,9 @@
-// Run with:  node --test tests/notificationFormat.test.mjs
+// Run with:  node --test src/tests/notificationFormat.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
   timeAgo, notificationInk, isWalletType, notificationTarget, badgeText,
-} from "../src/components/notificationFormat.js";
+} from "../components/notificationFormat.js";
 
 const NOW = new Date("2026-10-12T12:00:00Z").getTime();
 const ago = (ms) => new Date(NOW - ms).toISOString();
@@ -37,6 +37,15 @@ test("ink follows the meaning", () => {
   assert.equal(notificationInk("order_declined"), "#9C3B2E");
   assert.equal(notificationInk("new_review"), "#B5811E");
   assert.equal(notificationInk("order_washing"), "#35548C");
+});
+
+test("weigh-in notifications: payable is good news, a price to approve is a warning", () => {
+  assert.equal(notificationInk("order_weighed"), "#3F6B47");
+  assert.equal(notificationInk("price_accepted"), "#3F6B47");
+  assert.equal(notificationInk("price_approval"), "#B5811E");
+  for (const t of ["order_weighed", "price_approval", "price_accepted"]) assert.equal(isWalletType(t), false, t);
+  assert.deepEqual(notificationTarget({ notif_type: "price_accepted" }, "owner"), { kind: "view", view: "orders", to: "/dashboard" });
+  assert.deepEqual(notificationTarget({ notif_type: "price_approval" }, "customer"), { kind: "route", to: "/orders" });
 });
 
 test("badgeText", () => {

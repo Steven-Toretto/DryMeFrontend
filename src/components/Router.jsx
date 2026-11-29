@@ -45,9 +45,10 @@ export default function Router() {
         <Route path="cookie-notice" element={<CookieNotice />} />
         <Route path="privacy-policy" element={<PrivacyPolicy />} />
         <Route path="*" element={<NotFound />} />                                                                     
-        {/* Protected */}
         
-
+        
+      {/* Protected */}
+        
         <Route
           path="orders"
           element={

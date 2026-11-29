@@ -1,7 +1,8 @@
 import { CheckCircle2, Info, MapPin } from "lucide-react";
 import { card, field, fieldLabel } from "./ui";
-import { kes } from "./walletFormat";
-import { LOAD_SIZES } from "./bookingFormat";
+import { LOAD_SIZES, lineReady } from "./bookingFormat";
+import { groupByCategory, pricingNote, rateText } from "./serviceCategories";
+import { CategoryArt, LoadArt, ServiceArt } from "./ServiceArt";
 
 const STEP_COUNT = 4;
 const STEP_TITLES = ["What needs cleaning?", "Collection details", "Pick a time", "Review and confirm"];
@@ -66,98 +67,167 @@ const Hint = ({ children }) => (
 // ===========================
 // STEP 1 — what needs cleaning
 // ===========================
-export function ServiceStep({ services, service, onService, loadSize, onLoadSize, quantity, onQuantity, total, showErrors }) {
-  const perItem = service?.pricing_type === "per_item";
+// A category, then the services in it. A customer can add services from several categories to one order.
+// Services priced by weight ask roughly how much laundry (the shop weighs it); services priced each ask how many.
+// No total is shown: the weighed part has no price until the shop has weighed it.
+export function ItemsStep({ services, lines, category, onCategory, onAdd, onRemove, onLoadSize, onQuantity, showErrors }) {
+  const groups = groupByCategory(services);
+  const active = groups.find((g) => g.key === category) || groups[0];
+
+  const serviceOf = (serviceId) => services.find((s) => s.id === serviceId);
+  const lineOf = (serviceId) => lines.find((l) => l.serviceId === serviceId);
+  const countIn = (group) => group.services.filter((s) => lineOf(s.id)).length;
+  const firstIncomplete = lines.find((l) => !lineReady(serviceOf(l.serviceId), l));
+
+  if (!active) return null;
 
   return (
-    <StepCard title="What do you need cleaned?" subtitle="Pick one to start. The shop confirms the final weight when it collects.">
-      <div role="radiogroup" aria-label="Service" className="grid gap-3 sm:grid-cols-2">
-        {services.map((s) => (
+    <StepCard title="What do you need cleaned?" subtitle="Choose a category, then add the services you need. You can mix categories in one order.">
+      <div role="tablist" aria-label="Category" className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+        {groups.map((g) => (
           <button
-            key={s.id}
+            key={g.key}
             type="button"
-            role="radio"
-            aria-checked={service?.id === s.id}
-            onClick={() => onService(s.id)}
-            className={optionClass(service?.id === s.id)}
+            role="tab"
+            aria-selected={active.key === g.key}
+            onClick={() => onCategory(g.key)}
+            className={`relative shrink-0 w-[104px] flex flex-col items-center gap-1.5 p-2 pb-3 rounded-2xl border-2 text-center transition ${
+              active.key === g.key ? "border-blue-600 bg-blue-50" : "border-slate-200 bg-white hover:border-blue-300"
+            }`}
           >
-            <span className="block text-[15px] font-bold text-slate-900">{s.name}</span>
-            <span className="block text-sm text-slate-500 mt-0.5">
-              {kes(s.price)} / {s.pricing_type === "per_item" ? "item" : "kg"}
-            </span>
+            <CategoryArt category={g.key} size={56} />
+            <span className={`text-xs font-bold leading-tight ${active.key === g.key ? "text-blue-700" : "text-slate-700"}`}>{g.label}</span>
+            {countIn(g) > 0 && (
+              <span className="absolute top-1.5 right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">
+                {countIn(g)}
+              </span>
+            )}
           </button>
         ))}
       </div>
 
-      {service && (
-        <div className="mt-6">
-          {perItem ? (
-            <>
-              <span className={fieldLabel}>How many?</span>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onQuantity(Math.max(1, Number(quantity) - 1))}
-                  aria-label="One fewer"
-                  className="w-12 h-12 rounded-lg border border-slate-300 text-xl font-bold text-slate-700 hover:border-blue-500 hover:text-blue-700"
-                >
-                  −
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  value={quantity}
-                  onChange={(e) => onQuantity(Math.max(1, Number(e.target.value) || 1))}
-                  aria-label="Quantity"
-                  className={`${field} w-20 text-center text-lg font-bold px-2`}
-                />
-                <button
-                  type="button"
-                  onClick={() => onQuantity(Number(quantity) + 1)}
-                  aria-label="One more"
-                  className="w-12 h-12 rounded-lg border border-slate-300 text-xl font-bold text-slate-700 hover:border-blue-500 hover:text-blue-700"
-                >
-                  +
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <span className={fieldLabel}>How much laundry?</span>
-              <div role="radiogroup" aria-label="Load size" className="grid grid-cols-2 gap-3">
-                {LOAD_SIZES.map((size) => (
-                  <button
-                    key={size.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={loadSize === size.key}
-                    onClick={() => onLoadSize(size.key)}
-                    className={optionClass(loadSize === size.key)}
-                  >
-                    <span className="block text-sm font-bold text-slate-900">{size.label}</span>
-                    <span className="block text-xs text-slate-500 mt-0.5 leading-snug">about {size.kg} kg · {size.desc}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500 mt-2">
-                Just an estimate. The shop weighs your laundry at pickup and you pay the final price.
-              </p>
-            </>
-          )}
+      {active.blurb && <p className="text-sm text-slate-500 mt-3">{active.blurb}</p>}
 
-          {total != null && (
-            <div className="flex items-center justify-between rounded-xl bg-blue-50 px-4 py-3.5 mt-5">
-              <span className="text-sm font-semibold text-slate-600">Estimated total</span>
-              <span className="text-xl font-extrabold text-slate-900">{kes(total)}</span>
-            </div>
-          )}
-        </div>
+      <ul className="mt-3 space-y-2">
+        {active.services.map((s) => {
+          const added = Boolean(lineOf(s.id));
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={added}
+                aria-label={`${s.name}, ${rateText(s)}`}
+                onClick={() => (added ? onRemove(s.id) : onAdd(s.id))}
+                className={`flex items-center justify-between gap-3 w-full text-left p-4 rounded-xl border-2 transition min-h-[64px] ${
+                  added ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100" : "border-slate-200 bg-white hover:border-blue-300"
+                }`}
+              >
+                <span className="flex items-center gap-3 min-w-0">
+                  <ServiceArt service={s} size={44} />
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-bold text-slate-900">{s.name}</span>
+                    <span className="block text-sm text-slate-500 mt-0.5">{rateText(s)} · {pricingNote(s)}</span>
+                  </span>
+                </span>
+                <span className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${added ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700"}`}>
+                  {added ? (<><CheckCircle2 size={13} /> Added</>) : "+ Add"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {lines.length > 0 && (
+        <section aria-label="Your order" className="mt-7">
+          <h3 className="text-sm font-extrabold text-slate-900 mb-3">Your order</h3>
+          <ul className="space-y-3">
+            {lines.map((line) => {
+              const s = serviceOf(line.serviceId);
+              if (!s) return null;
+              const perItem = s.pricing_type === "per_item";
+              return (
+                <li key={line.serviceId} className="rounded-xl border border-blue-100 bg-blue-50/40 p-4" aria-label={s.name}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ServiceArt service={s} size={36} />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900">{s.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">{rateText(s)}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(s.id)}
+                      aria-label={`Remove ${s.name}`}
+                      className="shrink-0 min-h-[44px] px-2 -mr-2 text-xs font-semibold text-slate-500 hover:text-red-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  {perItem ? (
+                    <div className="flex items-center gap-3 mt-3">
+                      <button
+                        type="button"
+                        onClick={() => onQuantity(s.id, Math.max(1, Number(line.quantity) - 1))}
+                        aria-label={`One fewer ${s.name}`}
+                        className="w-12 h-12 rounded-lg border border-slate-300 bg-white text-xl font-bold text-slate-700 hover:border-blue-500 hover:text-blue-700"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        inputMode="numeric"
+                        value={line.quantity}
+                        onChange={(e) => onQuantity(s.id, Math.max(1, Number(e.target.value) || 1))}
+                        aria-label={`Quantity of ${s.name}`}
+                        className={`${field} w-20 text-center text-lg font-bold px-2`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onQuantity(s.id, Number(line.quantity) + 1)}
+                        aria-label={`One more ${s.name}`}
+                        className="w-12 h-12 rounded-lg border border-slate-300 bg-white text-xl font-bold text-slate-700 hover:border-blue-500 hover:text-blue-700"
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-3">
+                      <span className={fieldLabel}>How much laundry?</span>
+                      <div role="radiogroup" aria-label={`Load size for ${s.name}`} className="grid grid-cols-2 gap-2">
+                        {LOAD_SIZES.map((size) => (
+                          <button
+                            key={size.key}
+                            type="button"
+                            role="radio"
+                            aria-checked={line.loadSize === size.key}
+                            onClick={() => onLoadSize(s.id, size.key)}
+                            className={`${OPTION} bg-white ${line.loadSize === size.key ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100" : "border-slate-200 hover:border-blue-300"}`}
+                          >
+                            <LoadArt size={size.key} px={44} className="mb-1.5" />
+                            <span className="block text-sm font-bold text-slate-900">{size.label}</span>
+                            <span className="block text-xs text-slate-500 mt-0.5 leading-snug">about {size.kg} kg · {size.desc}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-2">
+                        The shop weighs it when it collects, and you see the price before you pay.
+                      </p>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
-      {showErrors && (!service || total == null) && (
-        <Hint>{service ? "Choose how much laundry there is." : "Choose a service to continue."}</Hint>
-      )}
+      {showErrors && lines.length === 0 && <Hint>Add at least one service to continue.</Hint>}
+      {showErrors && firstIncomplete && <Hint>Choose how much laundry for {serviceOf(firstIncomplete.serviceId)?.name}.</Hint>}
     </StepCard>
   );
 }
@@ -323,12 +393,23 @@ export function ReviewStep({ rows, totalText, totalNote, onEdit, onConfirm, subm
           <div key={row.label} className="flex items-start justify-between gap-4 px-4 py-3.5 border-b border-slate-200 last:border-b-0">
             <dt className="text-sm text-slate-500 shrink-0 pt-0.5">{row.label}</dt>
             <dd className="text-sm font-bold text-slate-900 text-right min-w-0">
-              <span className="break-words">{row.value}</span>
+              {row.lines ? (
+                <ul className="space-y-2">
+                  {row.lines.map((line) => (
+                    <li key={line.name}>
+                      <span className="block break-words">{line.name}</span>
+                      <span className="block text-xs font-medium text-slate-500 break-words">{line.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="break-words">{row.value}</span>
+              )}
               {row.step && (
                 <button
                   type="button"
                   onClick={() => onEdit(row.step)}
-                  className="ml-2 text-xs font-semibold text-blue-700 hover:underline align-baseline"
+                  className="mt-1 text-xs font-semibold text-blue-700 hover:underline"
                 >
                   Change
                 </button>
@@ -338,7 +419,7 @@ export function ReviewStep({ rows, totalText, totalNote, onEdit, onConfirm, subm
           </div>
         ))}
         <div className="flex items-start justify-between gap-4 px-4 py-4 bg-blue-50">
-          <dt className="text-sm text-slate-600 shrink-0 pt-1">Estimated total</dt>
+          <dt className="text-sm text-slate-600 shrink-0 pt-1">Total</dt>
           <dd className="text-right">
             <span className="block text-xl font-extrabold text-slate-900">{totalText}</span>
             {totalNote && <span className="block text-xs font-medium text-slate-500 mt-0.5">{totalNote}</span>}
