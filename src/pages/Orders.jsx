@@ -7,110 +7,55 @@ import {
   declineOrder, cancelOrder, submitReview, acceptPrice,
 } from "../api";
 import {
-  Phone, MapPin, Archive, Package, Droplets,
+  Archive, Package, Droplets,
   CheckCircle2, RotateCcw, CreditCard,
   Shirt, StickyNote, Pencil, ChevronDown,
-  ThumbsUp, XCircle, AlertTriangle, Ban, Star, Navigation, Scale, Clock,
+  ThumbsUp, XCircle, AlertTriangle, Ban, Star, Scale,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import WeighInPanel from "../components/WeighInPanel";
+import { OrderSections, StatusBanner } from "../components/OrderSections";
 import { kes, apiError } from "../components/walletFormat";
-import { pickupText } from "../components/bookingFormat";
 import {
-  awaitingWeighIn, canPay, canStartWashing, formatKg, isWeighInOrder, isWeighed, needsApproval, priceChange,
+  awaitingWeighIn, canPay, canStartWashing, formatKg, isWeighInOrder, needsApproval, priceChange,
 } from "../components/orderPricing";
 
 // ===========================
 // PAPER / INK PALETTE
 // ===========================
-const PAPER = "#F1EAD8";     // page — kraft paper
-const CARD = "#FBF8EF";      // ticket stock — slightly lighter
-const INK = "#2B2A25";       // near-black ink
-const TICKET_FONT = "'Special Elite', 'Courier New', monospace";
+const CARD = "#FFFFFF";      // ticket stock — slightly lighter
+const INK = "#1E293B";       // near-black ink
+const TICKET_FONT = "inherit";
 
 // One style object for BOTH the loading and the loaded page wrapper. It uses the
 // longhand `backgroundColor` (never the `background` shorthand) so React never has
 // to add or remove a property that conflicts with another between renders.
-const PAGE_STYLE = {
-  backgroundColor: PAPER,
-  backgroundImage: "radial-gradient(circle at 1px 1px, rgba(0,0,0,0.04) 1px, transparent 0)",
-  backgroundSize: "16px 16px",
-};
+const PAGE_STYLE = { backgroundColor: "#F3F8FD" };
 
 const STAMP_STYLES = {
-  pending:   { label: "PENDING",   ink: "#B5811E" },
-  confirmed: { label: "CONFIRMED", ink: "#35548C" },
-  washing:   { label: "WASHING",   ink: "#1C6E8C" },
-  completed: { label: "COMPLETE",  ink: "#3F6B47" },
-  declined:  { label: "DECLINED",  ink: "#9C3B2E" },
-  cancelled: { label: "VOID",      ink: "#6B675D" },
+  pending:   { label: "Pending",   ink: "#B5811E" },
+  confirmed: { label: "Confirmed", ink: "#2B6FB4" },
+  washing:   { label: "Washing",   ink: "#1C6E8C" },
+  completed: { label: "Completed",  ink: "#3F6B47" },
+  declined:  { label: "Declined",  ink: "#9C3B2E" },
+  cancelled: { label: "Cancelled",      ink: "#6B675D" },
 };
 
 function getStamp(status) {
   return STAMP_STYLES[status] || { label: (status || "—").toUpperCase(), ink: "#6B675D" };
 }
 
-// A rotated ink-stamp badge — the ticket's one bold flourish. Everything
-// else on the card stays quiet so this is what the eye lands on first.
-function StatusStamp({ status, rotate = -4 }) {
+// Status chip
+function StatusStamp({ status }) {
   const stamp = getStamp(status);
   return (
-    <div
-      className="shrink-0 text-[11px] font-bold tracking-[0.18em] px-3 py-1.5 border-[3px] rounded-[3px] select-none whitespace-nowrap"
-      style={{
-        fontFamily: TICKET_FONT,
-        color: stamp.ink,
-        borderColor: stamp.ink,
-        transform: `rotate(${rotate}deg)`,
-        opacity: 0.88,
-        mixBlendMode: "multiply",
-      }}
+    <span
+      className="shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap"
+      style={{ color: stamp.ink, background: `${stamp.ink}14`, boxShadow: `inset 0 0 0 1px ${stamp.ink}33` }}
     >
       {stamp.label}
-    </div>
+    </span>
   );
-}
-
-// Prefer the exact GPS pin captured at booking over a text search,
-// which only centers a whole neighborhood.
-function getMapInfo(order) {
-  if (order.pickup_lat && order.pickup_lng) {
-    return {
-      url: `https://www.google.com/maps?q=${order.pickup_lat},${order.pickup_lng}`,
-      label: "Exact pin",
-      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${order.pickup_lat},${order.pickup_lng}`,
-    };
-  }
-  if (order.customer_location) {
-    const encoded = encodeURIComponent(order.customer_location);
-    return {
-      url: `https://www.google.com/maps/search/?api=1&query=${encoded}`,
-      label: "Map",
-      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encoded}`,
-    };
-  }
-  return null;
-}
-
-// The lines printed under a ticket. Weigh-in orders show the booked estimate and, once weighed, the real weight.
-function receiptRows(order) {
-  if (isWeighInOrder(order)) {
-    if (isWeighed(order)) {
-      return [
-        ["ESTIMATED", `${formatKg(order.estimated_weight)} · ${kes(order.estimated_total_price)}`],
-        ["WEIGHED", formatKg(order.weight)],
-        ["FINAL TOTAL", kes(order.total_price)],
-      ];
-    }
-    return [
-      ["ESTIMATED WEIGHT", formatKg(order.estimated_weight)],
-      ["ESTIMATED TOTAL", kes(order.total_price)],
-    ];
-  }
-  return [
-    [order.quantity ? "QUANTITY" : "WEIGHT", order.quantity ? `${order.quantity} item${order.quantity === 1 ? "" : "s"}` : `${order.weight} kg`],
-    ["TOTAL", kes(order.total_price)],
-  ];
 }
 
 function getPaymentLabel(ps) {
@@ -407,12 +352,8 @@ function Orders() {
     }
   };
 
-  // Back into the booking steps with the service (and amount) already chosen.
   const handleBookAgain = (order) => {
-    const params = new URLSearchParams({ service: String(order.service.id) });
-    if (order.quantity) params.set("quantity", String(order.quantity));
-    else if (order.estimated_weight ?? order.weight) params.set("weight", String(order.estimated_weight ?? order.weight));
-    navigate(`/shop/${order.shop.id}/book?${params}`);
+    navigate(`/shop/${order.shop.id}?service=${order.service.id}&weight=${order.weight}`);
   };
 
   // ===========================
@@ -427,7 +368,7 @@ function Orders() {
         </div>
         <div className="max-w-3xl mx-auto px-6 space-y-5">
           {[...Array(3)].map((_, i) => (
-            <div key={i} className="rounded-sm border p-6 animate-pulse" style={{ background: CARD, borderColor: `${INK}1A` }}>
+            <div key={i} className="rounded-lg border p-6 animate-pulse" style={{ background: CARD, borderColor: `${INK}1A` }}>
               <div className="flex justify-between mb-4">
                 <div className="space-y-2">
                   <div className="h-5 w-36 bg-black/10 rounded" />
@@ -448,52 +389,44 @@ function Orders() {
 
   return (
     <div className="min-h-screen" style={PAGE_STYLE}>
-      {/* HEADER — counter signage, not a dashboard hero */}
-      <div className="max-w-3xl mx-auto px-6 pt-12 pb-7">
-        <p
-          className="text-[11px] tracking-[0.3em] mb-2"
-          style={{ fontFamily: TICKET_FONT, color: `${INK}66` }}
-        >
-          {role === "owner" ? "COUNTER · BUSINESS" : "COUNTER · PICKUP"}
-        </p>
-        <div className="flex items-end justify-between gap-4 flex-wrap">
-          <h1 className="text-3xl md:text-4xl font-bold tracking-tight flex items-center gap-3" style={{ color: INK }}>
-            <Shirt size={28} strokeWidth={1.75} />
-            {role === "owner" ? "Shop Orders" : "My Orders"}
-          </h1>
-          <p className="text-sm" style={{ fontFamily: TICKET_FONT, color: `${INK}80` }}>
-            {orders.length} {orders.length === 1 ? "ticket" : "tickets"}
-          </p>
-        </div>
+      {/* HEADER */}
+      <div className="bg-white border-b border-blue-100">
+        <div className="max-w-3xl mx-auto px-5 sm:px-6 pt-10">
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <h1 className="text-[32px] sm:text-[40px] font-extrabold tracking-tight leading-tight text-slate-900">
+              {role === "owner" ? "Shop orders" : "My orders"}
+            </h1>
+            <p className="text-sm font-semibold text-slate-500 pb-1.5">
+              {orders.length} {orders.length === 1 ? "order" : "orders"}
+            </p>
+          </div>
 
-        {/* TABS — plain underline, ticket-counter labels */}
-        <div className="flex gap-6 mt-6 border-b" style={{ borderColor: `${INK}1F` }}>
-          {[
-            { key: "active", label: "ACTIVE" },
-            { key: "archived", label: "ARCHIVED" },
-          ].map((t) => (
-            <button
-              key={t.key}
-              onClick={() => setActiveTab(t.key)}
-              className="pb-3 text-xs tracking-[0.2em] font-bold transition"
-              style={{
-                fontFamily: TICKET_FONT,
-                color: activeTab === t.key ? INK : `${INK}55`,
-                borderBottom: activeTab === t.key ? `3px solid ${INK}` : "3px solid transparent",
-                marginBottom: "-1px",
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
+          <div role="tablist" className="flex gap-7 mt-6">
+            {[
+              { key: "active", label: "Active" },
+              { key: "archived", label: "Archived" },
+            ].map((t) => (
+              <button
+                key={t.key}
+                role="tab"
+                aria-selected={activeTab === t.key}
+                onClick={() => setActiveTab(t.key)}
+                className={`min-h-[48px] text-[15px] font-bold border-b-[3px] transition ${
+                  activeTab === t.key ? "text-blue-700 border-blue-600" : "text-slate-500 border-transparent hover:text-slate-800"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-6 pb-10">
+      <div className="max-w-3xl mx-auto px-5 sm:px-6 py-8 pb-12">
 
         {/* EMPTY */}
         {orders.length === 0 ? (
-          <div className="border rounded-sm p-16 text-center" style={{ background: CARD, borderColor: `${INK}1A` }}>
+          <div className="border rounded-lg p-16 text-center" style={{ background: CARD, borderColor: `${INK}1A` }}>
             <div className="w-14 h-14 rounded-full border-2 flex items-center justify-center mx-auto mb-4" style={{ borderColor: `${INK}30` }}>
               <Shirt size={22} style={{ color: `${INK}55` }} strokeWidth={1.75} />
             </div>
@@ -504,7 +437,7 @@ function Orders() {
               {activeTab === "archived" ? "Completed orders you file away will show up here." : "When a wash is booked, its ticket lands here."}
             </p>
             {activeTab === "active" && role !== "owner" && (
-              <Link to="/shops" className="inline-block mt-4 text-sm font-semibold hover:underline" style={{ color: "#35548C" }}>
+              <Link to="/shops" className="inline-block mt-4 text-sm font-semibold hover:underline" style={{ color: "#2B6FB4" }}>
                 Browse shops →
               </Link>
             )}
@@ -518,71 +451,29 @@ function Orders() {
               const isExpanded = !!expandedIds[order.id];
               const hasTimelineExtras = order.confirmed_at || order.weighed_at || order.washing_at || order.completed_at || order.declined_at || order.cancelled_at;
               const change = priceChange(order);
-              const mapInfo = getMapInfo(order);
 
               return (
                 <div
                   key={order.id}
-                  className="relative border rounded-sm"
-                  style={{ background: CARD, borderColor: `${INK}1F`, boxShadow: `0 1px 0 ${INK}0A` }}
+                  className="relative border rounded-2xl"
+                  style={{ background: CARD, borderColor: "#E5F0FA", boxShadow: "0 1px 2px rgb(23 59 96 / 0.05), 0 14px 28px -22px rgb(23 59 96 / 0.3)" }}
                 >
-                  {/* punch hole — the tag this ticket hangs from */}
-                  <div
-                    className="absolute -top-2.5 left-7 w-4 h-4 rounded-full border"
-                    style={{ background: PAPER, borderColor: `${INK}25` }}
-                  />
 
-                  <div className="p-6">
+                  <div className="p-5 sm:p-6">
 
                     {/* TICKET HEAD: claim number + stamp — the two things you scan for first */}
                     <div className="flex justify-between items-start gap-3 mb-4">
                       <div>
-                        <p className="text-[10px] tracking-[0.25em] mb-0.5" style={{ fontFamily: TICKET_FONT, color: `${INK}66` }}>
-                          CLAIM No.
-                        </p>
-                        <p className="text-2xl font-bold" style={{ fontFamily: TICKET_FONT, color: INK }}>
-                          {String(order.id).padStart(5, "0")}
-                        </p>
+                        <p className="text-sm font-semibold text-slate-500">Order</p>
+                        <p className="text-2xl font-extrabold text-slate-900">#{String(order.id).padStart(5, "0")}</p>
                       </div>
-                      <StatusStamp status={order.status} rotate={order.id % 2 === 0 ? -4 : 4} />
+                      <StatusStamp status={order.status} />
                     </div>
 
-                    {/* perforation */}
-                    <div className="relative mb-4">
-                      <div className="border-t-2 border-dashed" style={{ borderColor: `${INK}30` }} />
-                      <div className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full" style={{ background: PAPER }} />
-                      <div className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full" style={{ background: PAPER }} />
-                    </div>
+                    <div className="border-t border-blue-100 mb-4" />
 
-                    {/* SERVICE + SHOP — what's being washed, and where */}
-                    <h3 className="font-bold text-lg leading-tight" style={{ color: INK }}>{order.service?.name}</h3>
-                    <Link
-                      to={`/shop/${order.shop?.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-sm hover:underline mt-0.5 inline-block font-medium"
-                      style={{ color: "#35548C" }}
-                    >
-                      {order.shop?.name}
-                    </Link>
-                    {order.pickup_date && (
-                      <p className="flex items-center gap-1.5 text-xs mt-2" style={{ fontFamily: TICKET_FONT, color: `${INK}99` }}>
-                        <Clock size={12} /> PICKUP · {pickupText(order)}
-                      </p>
-                    )}
-
-                    {/* RECEIPT LINES — weight/quantity / total, like a printed line item */}
-                    <div className="mt-4 mb-5 text-sm" style={{ fontFamily: TICKET_FONT, color: INK }}>
-                      {receiptRows(order).map(([label, value], i, rows) => (
-                        <div
-                          key={label}
-                          className={`flex justify-between gap-3 py-1.5 ${i < rows.length - 1 ? "border-b border-dashed" : ""}`}
-                          style={i < rows.length - 1 ? { borderColor: `${INK}20` } : undefined}
-                        >
-                          <span style={{ color: `${INK}80` }}>{label}</span>
-                          <span className="font-bold text-right">{value}</span>
-                        </div>
-                      ))}
-                    </div>
+                    <StatusBanner order={order} role={role} />
+                    <OrderSections order={order} role={role} />
 
                     {/* ============================================ */}
                     {/* ATTENTION ZONE — only what needs a decision   */}
@@ -590,7 +481,7 @@ function Orders() {
 
                     {/* DECLINE / CANCEL NOTICE — shown to both roles once the order is a dead end */}
                     {isDeadEnd && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: `${stamp.ink}40`, background: `${stamp.ink}0D` }}>
+                      <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: `${stamp.ink}40`, background: `${stamp.ink}0D` }}>
                         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: stamp.ink }}>
                           {order.status === "declined" ? <XCircle size={13} /> : <Ban size={13} />}
                           {order.status === "declined"
@@ -617,7 +508,7 @@ function Orders() {
                     {role === "customer" && (
                       <div className="mb-5">
                         {editingNotesId === order.id ? (
-                          <div className="p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                          <div className="p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                             <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-2" style={{ color: "#8A6316" }}>
                               <StickyNote size={13} /> Note for the shop
                             </label>
@@ -627,7 +518,7 @@ function Orders() {
                               maxLength={500}
                               rows={3}
                               placeholder="Gate code, handling instructions, a stain to watch for..."
-                              className="w-full text-sm border rounded-sm p-3 bg-white focus:outline-none focus:ring-2 resize-none"
+                              className="w-full text-sm border rounded-lg p-3 bg-white focus:outline-none focus:ring-2 resize-none"
                               style={{ borderColor: "#B5811E40" }}
                               autoFocus
                             />
@@ -644,7 +535,7 @@ function Orders() {
                                 <button
                                   onClick={() => handleSaveNote(order.id)}
                                   disabled={savingNoteId === order.id}
-                                  className="px-4 py-1.5 text-xs font-bold rounded-sm text-white transition disabled:opacity-50"
+                                  className="px-4 py-1.5 text-xs font-bold rounded-lg text-white transition disabled:opacity-50"
                                   style={{ background: "#B5811E" }}
                                 >
                                   {savingNoteId === order.id ? "Saving..." : "Save note"}
@@ -653,7 +544,7 @@ function Orders() {
                             </div>
                           </div>
                         ) : order.customer_notes ? (
-                          <div className="p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                          <div className="p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                             <div className="flex items-start justify-between gap-2 mb-1.5">
                               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: "#8A6316" }}>
                                 <StickyNote size={13} /> Your note
@@ -678,7 +569,7 @@ function Orders() {
                             <button
                               onClick={() => handleStartEditNote(order)}
                               className="flex items-center gap-1.5 text-xs font-semibold hover:underline"
-                              style={{ color: "#35548C" }}
+                              style={{ color: "#2B6FB4" }}
                             >
                               <StickyNote size={13} /> Add a note for the shop
                             </button>
@@ -689,7 +580,7 @@ function Orders() {
 
                     {/* NOTES — OWNER (read-only, surfaced prominently since it needs action) */}
                     {role === "owner" && order.customer_notes && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                      <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: "#8A6316" }}>
                           <StickyNote size={13} /> Customer note
                         </p>
@@ -699,8 +590,8 @@ function Orders() {
 
                     {/* WEIGH-IN — CUSTOMER: the shop hasn't weighed the laundry yet, so there's nothing to pay */}
                     {role === "customer" && activeTab === "active" && !isDeadEnd && awaitingWeighIn(order) && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: "#35548C40", background: "#35548C0D" }}>
-                        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: "#35548C" }}>
+                      <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: "#2B6FB440", background: "#2B6FB40D" }}>
+                        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: "#2B6FB4" }}>
                           <Scale size={13} /> You pay after the weigh-in
                         </p>
                         <p className="text-sm" style={{ color: `${INK}CC` }}>
@@ -713,7 +604,7 @@ function Orders() {
 
                     {/* WEIGH-IN — CUSTOMER: the weighed price is well above the estimate, so they decide */}
                     {role === "customer" && activeTab === "active" && !isDeadEnd && needsApproval(order) && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                      <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-1.5" style={{ color: "#8A6316" }}>
                           <AlertTriangle size={13} /> The price changed
                         </p>
@@ -732,7 +623,7 @@ function Orders() {
                           <button
                             onClick={() => handleCancelOrder(order.id)}
                             disabled={cancellingId === order.id || acceptingId === order.id}
-                            className="min-h-[48px] py-3 text-sm font-semibold rounded-sm border transition disabled:opacity-50"
+                            className="min-h-[48px] py-3 text-sm font-semibold rounded-lg border transition disabled:opacity-50"
                             style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}
                           >
                             {cancellingId === order.id ? "Cancelling..." : "Cancel order"}
@@ -740,7 +631,7 @@ function Orders() {
                           <button
                             onClick={() => handleAcceptPrice(order.id)}
                             disabled={acceptingId === order.id || cancellingId === order.id}
-                            className="min-h-[48px] py-3 text-sm font-bold rounded-sm text-white transition disabled:opacity-50"
+                            className="min-h-[48px] py-3 text-sm font-bold rounded-lg text-white transition disabled:opacity-50"
                             style={{ background: "#3F6B47" }}
                           >
                             {acceptingId === order.id ? "Accepting..." : `Accept ${kes(order.total_price)}`}
@@ -757,7 +648,7 @@ function Orders() {
                           Paid{order.mpesa_transaction_code ? ` · M-Pesa ${order.mpesa_transaction_code}` : ""}
                         </div>
                       ) : !canPay(order) ? null : (
-                        <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                        <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                           <div className="flex items-center justify-between mb-3">
                             <span className="text-sm font-semibold flex items-center gap-1.5" style={{ color: INK }}>
                               <CreditCard size={14} style={{ color: `${INK}60` }} />
@@ -770,7 +661,7 @@ function Orders() {
                           <button
                             onClick={() => handlePay(order.id)}
                             disabled={payingOrderId === order.id || pollingOrderId === order.id}
-                            className="w-full text-white text-sm font-bold py-3 rounded-sm transition disabled:opacity-50"
+                            className="w-full text-white text-sm font-bold py-3 rounded-lg transition disabled:opacity-50"
                             style={{ background: "#3F6B47" }}
                           >
                             {payingOrderId === order.id ? "Sending prompt..."
@@ -795,12 +686,12 @@ function Orders() {
                         {order.status === "pending" && (
                           <>
                             <button onClick={() => handleStatusUpdate(order.id, "confirmed")}
-                              className="px-4 py-2 text-xs font-bold rounded-sm text-white capitalize transition"
-                              style={{ background: "#35548C" }}>
+                              className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                              style={{ background: "#2B6FB4" }}>
                               <ThumbsUp size={11} className="inline mr-1" /> Accept
                             </button>
                             <button onClick={() => handleStartDecline(order)}
-                              className="px-4 py-2 text-xs font-bold rounded-sm capitalize transition border"
+                              className="px-4 py-2 text-xs font-bold rounded-lg capitalize transition border"
                               style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}>
                               <XCircle size={11} className="inline mr-1" /> Decline
                             </button>
@@ -811,13 +702,13 @@ function Orders() {
                           <>
                             {canStartWashing(order) && (
                               <button onClick={() => handleStatusUpdate(order.id, "washing")}
-                                className="px-4 py-2 text-xs font-bold rounded-sm text-white capitalize transition"
+                                className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
                                 style={{ background: "#1C6E8C" }}>
                                 <Droplets size={11} className="inline mr-1" /> Start Washing
                               </button>
                             )}
                             <button onClick={() => handleStartDecline(order)}
-                              className="px-4 py-2 text-xs font-bold rounded-sm capitalize transition border"
+                              className="px-4 py-2 text-xs font-bold rounded-lg capitalize transition border"
                               style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}>
                               <XCircle size={11} className="inline mr-1" /> Decline
                             </button>
@@ -826,7 +717,7 @@ function Orders() {
 
                         {order.status === "washing" && (
                           <button onClick={() => handleStatusUpdate(order.id, "completed")}
-                            className="px-4 py-2 text-xs font-bold rounded-sm text-white capitalize transition"
+                            className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
                             style={{ background: "#3F6B47" }}>
                             <CheckCircle2 size={11} className="inline mr-1" /> Mark Completed
                           </button>
@@ -834,7 +725,7 @@ function Orders() {
 
                         {order.status === "completed" && !order.owner_archived && (
                           <button onClick={() => handleArchive(order.id)}
-                            className="ml-auto flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-sm text-white transition"
+                            className="ml-auto flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg text-white transition"
                             style={{ background: INK }}>
                             <Archive size={12} /> Archive
                           </button>
@@ -844,7 +735,7 @@ function Orders() {
 
                     {/* DECLINE — inline reason form */}
                     {role === "owner" && decliningOrderId === order.id && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
+                      <div className="mb-5 p-4 border rounded-lg" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
                         <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-2" style={{ color: "#9C3B2E" }}>
                           <XCircle size={13} /> Reason for declining (required)
                         </label>
@@ -854,7 +745,7 @@ function Orders() {
                           maxLength={500}
                           rows={3}
                           placeholder="e.g. Fully booked today, can't handle this fabric type... The customer will see this."
-                          className="w-full text-sm border rounded-sm p-3 bg-white focus:outline-none focus:ring-2 resize-none"
+                          className="w-full text-sm border rounded-lg p-3 bg-white focus:outline-none focus:ring-2 resize-none"
                           style={{ borderColor: "#9C3B2E40" }}
                           autoFocus
                         />
@@ -871,7 +762,7 @@ function Orders() {
                             <button
                               onClick={() => handleSubmitDecline(order.id)}
                               disabled={decliningSubmitId === order.id}
-                              className="px-4 py-1.5 text-xs font-bold rounded-sm text-white transition disabled:opacity-50"
+                              className="px-4 py-1.5 text-xs font-bold rounded-lg text-white transition disabled:opacity-50"
                               style={{ background: "#9C3B2E" }}
                             >
                               {decliningSubmitId === order.id ? "Declining..." : "Confirm decline"}
@@ -891,7 +782,7 @@ function Orders() {
                         <button
                           onClick={() => handleCancelOrder(order.id)}
                           disabled={cancellingId === order.id}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-sm border transition disabled:opacity-50"
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg border transition disabled:opacity-50"
                           style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}
                         >
                           <Ban size={14} /> {cancellingId === order.id ? "Cancelling..." : "Cancel Order"}
@@ -904,7 +795,7 @@ function Orders() {
                       (order.status === "declined" || order.status === "cancelled") && !order.owner_archived && (
                       <div className="mb-5">
                         <button onClick={() => handleArchive(order.id)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-sm text-white transition"
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg text-white transition"
                           style={{ background: INK }}>
                           <Archive size={14} /> Archive Order
                         </button>
@@ -916,7 +807,7 @@ function Orders() {
                       (order.status === "completed" || order.status === "declined" || order.status === "cancelled") && !order.customer_archived && (
                       <div className="mb-5">
                         <button onClick={() => handleArchive(order.id)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-sm text-white transition"
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg text-white transition"
                           style={{ background: INK }}>
                           <Archive size={14} /> Archive Order
                         </button>
@@ -927,8 +818,8 @@ function Orders() {
                     {role === "customer" && activeTab === "archived" && (
                       <div className="mb-5">
                         <button onClick={() => handleBookAgain(order)}
-                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-sm text-white transition"
-                          style={{ background: "#35548C" }}>
+                          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg text-white transition"
+                          style={{ background: "#2B6FB4" }}>
                           <RotateCcw size={14} /> Book Again
                         </button>
                       </div>
@@ -945,7 +836,7 @@ function Orders() {
                             <span style={{ color: `${INK}70` }} className="ml-1">You rated this shop</span>
                           </div>
                         ) : reviewingOrderId === order.id ? (
-                          <div className="p-4 border rounded-sm" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
+                          <div className="p-4 border rounded-lg" style={{ borderColor: "#B5811E40", background: "#B5811E0D" }}>
                             <p className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: "#8A6316" }}>
                               How was this order?
                             </p>
@@ -974,7 +865,7 @@ function Orders() {
                               maxLength={1000}
                               rows={2}
                               placeholder="Anything worth mentioning? (optional)"
-                              className="w-full text-sm border rounded-sm p-3 bg-white focus:outline-none focus:ring-2 resize-none"
+                              className="w-full text-sm border rounded-lg p-3 bg-white focus:outline-none focus:ring-2 resize-none"
                               style={{ borderColor: "#B5811E40" }}
                             />
                             {reviewError && (
@@ -984,7 +875,7 @@ function Orders() {
                               <button
                                 onClick={() => handleSubmitReview(order.id)}
                                 disabled={submittingReviewId === order.id}
-                                className="px-4 py-1.5 text-xs font-bold rounded-sm text-white transition disabled:opacity-50"
+                                className="px-4 py-1.5 text-xs font-bold rounded-lg text-white transition disabled:opacity-50"
                                 style={{ background: "#B5811E" }}
                               >
                                 {submittingReviewId === order.id ? "Submitting..." : "Submit rating"}
@@ -1011,69 +902,11 @@ function Orders() {
                       </div>
                     )}
 
-                    {/* CUSTOMER INFO — OWNER ONLY, always visible: this is core
-                        info an owner needs on every glance, not secondary reference */}
-                    {role === "owner" && (
-                      <div className="mb-5 p-4 border rounded-sm" style={{ borderColor: `${INK}1A` }}>
-                        <p className="text-[11px] font-bold uppercase tracking-wide mb-3" style={{ fontFamily: TICKET_FONT, color: `${INK}60` }}>
-                          Customer Info
-                        </p>
-                        <div className="space-y-2 text-sm">
-                          <div className="flex justify-between">
-                            <span style={{ color: `${INK}70` }}>Name</span>
-                            <span className="font-semibold" style={{ color: INK }}>{order.user?.username}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span style={{ color: `${INK}70` }}>Phone</span>
-                            <span className="font-semibold" style={{ color: INK }}>{order.customer_phone || "N/A"}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span style={{ color: `${INK}70` }}>Location</span>
-                            <span className="font-semibold" style={{ color: INK }}>{order.customer_location || "N/A"}</span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span style={{ color: `${INK}70` }}>Payment</span>
-                            <span className="font-semibold text-xs" style={{ fontFamily: TICKET_FONT, color: paymentInfo.ink }}>
-                              {paymentInfo.label.toUpperCase()}
-                            </span>
-                          </div>
-                          {order.payment_status === "paid" && order.mpesa_transaction_code && (
-                            <div className="flex justify-between">
-                              <span style={{ color: `${INK}70` }}>M-Pesa Code</span>
-                              <span className="font-semibold text-xs" style={{ color: "#3F6B47" }}>{order.mpesa_transaction_code}</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex gap-3 mt-3 pt-3 border-t" style={{ borderColor: `${INK}15` }}>
-                          {order.customer_phone && (
-                            <a href={`tel:${order.customer_phone}`}
-                              className="flex items-center gap-1.5 text-xs font-semibold hover:underline" style={{ color: "#35548C" }}>
-                              <Phone size={12} /> Call
-                            </a>
-                          )}
-                          {mapInfo && (
-                            <a href={mapInfo.url}
-                              target="_blank" rel="noreferrer"
-                              className="flex items-center gap-1.5 text-xs font-semibold hover:underline" style={{ color: "#3F6B47" }}>
-                              <MapPin size={12} /> {mapInfo.label}
-                            </a>
-                          )}
-                          {mapInfo && (
-                            <a href={mapInfo.directionsUrl}
-                              target="_blank" rel="noreferrer"
-                              className="flex items-center gap-1.5 text-xs font-semibold hover:underline" style={{ color: "#1C6E8C" }}>
-                              <Navigation size={12} /> Directions
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* ============================================ */}
+                                        {/* ============================================ */}
                     {/* DETAILS DISCLOSURE — timeline only, tucked away */}
                     {/* ============================================ */}
                     {hasTimelineExtras && (
-                      <div className="pt-4 border-t border-dashed" style={{ borderColor: `${INK}20` }}>
+                      <div className="pt-4 border-t border-solid" style={{ borderColor: `${INK}20` }}>
                         <button
                           onClick={() => toggleExpanded(order.id)}
                           className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest"
@@ -1093,8 +926,8 @@ function Orders() {
                               </p>
                               <div className="space-y-0">
                                 {[
-                                  { key: "placed", label: "Order placed", time: order.created_at, ink: "#35548C", icon: <Package size={11} /> },
-                                  order.confirmed_at && { key: "confirmed", label: "Confirmed by shop", time: order.confirmed_at, ink: "#35548C", icon: <ThumbsUp size={11} /> },
+                                  { key: "placed", label: "Order placed", time: order.created_at, ink: "#2B6FB4", icon: <Package size={11} /> },
+                                  order.confirmed_at && { key: "confirmed", label: "Confirmed by shop", time: order.confirmed_at, ink: "#2B6FB4", icon: <ThumbsUp size={11} /> },
                                   order.weighed_at && { key: "weighed", label: "Laundry weighed", time: order.weighed_at, ink: "#1C6E8C", icon: <Scale size={11} /> },
                                   order.washing_at && { key: "washing", label: "Washing started", time: order.washing_at, ink: "#1C6E8C", icon: <Droplets size={11} /> },
                                   order.completed_at && { key: "completed", label: "Completed", time: order.completed_at, ink: "#3F6B47", icon: <CheckCircle2 size={11} /> },

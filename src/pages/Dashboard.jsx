@@ -25,8 +25,7 @@ import {
   Trash2, Edit2, Users, LogOut, Tag,
   Image as ImageIcon, Menu, X, TrendingUp,
   CheckCircle2, Clock, Droplets, ThumbsUp, XCircle, Archive, Ban,
-  User, Phone, MapPin, Mail, Lock, Check, Settings, AlertTriangle, Shirt, Navigation,
-  Wallet,
+  User, Phone, MapPin, Mail, Lock, Check, Settings, AlertTriangle, Shirt, Wallet,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import WalletView from "../components/WalletView";
@@ -34,47 +33,25 @@ import { kes, dedupeById } from "../components/walletFormat";
 import NotificationBell from "../components/NotificationBell";
 import { reverseGeocode } from "../utils/reverseGeocode";
 import WeighInPanel from "../components/WeighInPanel";
-import { pickupText } from "../components/bookingFormat";
+import { OrderSections, StatusBanner } from "../components/OrderSections";
 import {
-  awaitingWeighIn, canStartWashing, formatKg, isWeighInOrder, isWeighed, needsApproval,
-} from "../components/orderPricing";
+  canStartWashing, isWeighInOrder, } from "../components/orderPricing";
 
 // ===========================
 // TICKET PALETTE — matches the claim-ticket styling on the
 // customer-facing Orders page, applied to the order cards here too.
 // ===========================
-const TICKET_INK = "#2B2A25";
-const TICKET_FONT = "'Special Elite', 'Courier New', monospace";
+const TICKET_INK = "#1E293B";
+const TICKET_FONT = "inherit";
 
 const STAMP_STYLES = {
-  pending:   { label: "PENDING",   ink: "#B5811E" },
-  confirmed: { label: "CONFIRMED", ink: "#35548C" },
-  washing:   { label: "WASHING",   ink: "#1C6E8C" },
-  completed: { label: "COMPLETE",  ink: "#3F6B47" },
-  declined:  { label: "DECLINED",  ink: "#9C3B2E" },
-  cancelled: { label: "VOID",      ink: "#6B675D" },
+  pending:   { label: "Pending",   ink: "#B5811E" },
+  confirmed: { label: "Confirmed", ink: "#2B6FB4" },
+  washing:   { label: "Washing",   ink: "#1C6E8C" },
+  completed: { label: "Completed",  ink: "#3F6B47" },
+  declined:  { label: "Declined",  ink: "#9C3B2E" },
+  cancelled: { label: "Cancelled",      ink: "#6B675D" },
 };
-
-// Prefer the exact GPS pin captured at booking over a text search,
-// which only centers a whole neighborhood.
-function getMapInfo(order) {
-  if (order.pickup_lat && order.pickup_lng) {
-    return {
-      url: `https://www.google.com/maps?q=${order.pickup_lat},${order.pickup_lng}`,
-      label: "Exact pin",
-      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${order.pickup_lat},${order.pickup_lng}`,
-    };
-  }
-  if (order.customer_location) {
-    const encoded = encodeURIComponent(order.customer_location);
-    return {
-      url: `https://www.google.com/maps/search/?api=1&query=${encoded}`,
-      label: "Map",
-      directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${encoded}`,
-    };
-  }
-  return null;
-}
 
 // // Prefer the exact GPS pin captured at booking over a text search,
 // // which only centers a whole neighborhood.
@@ -98,24 +75,23 @@ function getStamp(status) {
   return STAMP_STYLES[status] || { label: (status || "—").toUpperCase(), ink: "#6B675D" };
 }
 
-function StatusStamp({ status, rotate = -4 }) {
+// Status chip (was a rotated ink stamp)
+function StatusStamp({ status }) {
   const stamp = getStamp(status);
   return (
-    <div
-      className="shrink-0 text-[10px] font-bold tracking-[0.15em] px-2.5 py-1 border-2 rounded-[3px] select-none whitespace-nowrap"
-      style={{
-        fontFamily: TICKET_FONT,
-        color: stamp.ink,
-        borderColor: stamp.ink,
-        transform: `rotate(${rotate}deg)`,
-        opacity: 0.88,
-        mixBlendMode: "multiply",
-      }}
+    <span
+      className="shrink-0 inline-flex items-center rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap"
+      style={{ color: stamp.ink, background: `${stamp.ink}14`, boxShadow: `inset 0 0 0 1px ${stamp.ink}33` }}
     >
       {stamp.label}
-    </div>
+    </span>
   );
 }
+
+const padId = (id) => String(id).padStart(5, "0");
+
+const ACTION_BTN =
+  "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-lg text-sm font-bold text-white transition w-full sm:w-auto";
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -730,7 +706,7 @@ const handleUseLocationForEditShop = () => {
   if (!token || loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin w-10 h-10 border-4 border-[#BBCBE3] border-t-[#35548C] rounded-full" />
+        <div className="animate-spin w-10 h-10 border-4 border-[#CBE0F3] border-t-[#2B6FB4] rounded-full" />
       </div>
     );
   }
@@ -746,22 +722,22 @@ const handleUseLocationForEditShop = () => {
   const chip = (n) => (statsData ? (n ?? 0) : null);
   const listedTotal = statsData ? overview.listed_total : orders.length;
 
-  const inputClass = "w-full border border-gray-200 bg-gray-50 rounded-sm px-4 py-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4A6699] focus:border-transparent focus:bg-white transition";
+  const inputClass = "w-full border border-gray-200 bg-gray-50 rounded-lg px-4 py-3 text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#4189CB] focus:border-transparent focus:bg-white transition";
 
   return (
-    <div className="min-h-screen flex" style={{ background: "#F1EAD8" }}>
+    <div className="min-h-screen flex" style={{ background: "#F3F8FD" }}>
 
       {/* MOBILE TOPBAR */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 text-white flex items-center justify-between px-4 py-3 shadow-lg" style={{ background: TICKET_INK }}>
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-white text-slate-800 border-b border-blue-100 flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-white/15 rounded-sm flex items-center justify-center">
-            <span className="font-black text-sm">D</span>
+          <div className="w-8 h-8 bg-blue-600 text-white rounded-[9px] flex items-center justify-center">
+            <Shirt size={17} strokeWidth={2} />
           </div>
-          <span className="font-bold" style={{ fontFamily: TICKET_FONT }}>DryMe</span>
+          <span className="font-extrabold text-lg text-slate-900">Dry<span className="text-blue-600">Me</span></span>
         </div>
         <div className="flex items-center gap-1">
-          <NotificationBell tone="dark" onSelect={handleNotificationSelect} />
-          <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-sm hover:bg-white/10">
+          <NotificationBell onSelect={handleNotificationSelect} />
+          <button onClick={() => setSidebarOpen(true)} className="p-2 rounded-lg hover:bg-slate-100">
             <Menu size={22} />
           </button>
         </div>
@@ -774,44 +750,44 @@ const handleUseLocationForEditShop = () => {
 
       {/* SIDEBAR */}
       <aside className={`
-        fixed inset-y-0 left-0 z-50 w-64 text-white
+        fixed inset-y-0 left-0 z-50 w-64 bg-white text-slate-700 border-r border-blue-100
         transform transition-transform duration-300 flex flex-col
         ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         md:translate-x-0
-      `} style={{ background: TICKET_INK }}>
+      `}>
 
         <div className="flex-1 overflow-y-auto p-6">
 
           {/* CLOSE — mobile */}
           <div className="md:hidden flex justify-end mb-4">
-            <button onClick={() => setSidebarOpen(false)} className="p-2 rounded-sm hover:bg-white/10">
+            <button onClick={() => setSidebarOpen(false)} className="p-2 rounded-lg hover:bg-slate-100">
               <X size={20} />
             </button>
           </div>
 
           {/* BRAND */}
           <div className="flex items-center gap-3 mb-8">
-            <div className="w-10 h-10 bg-white rounded-sm flex items-center justify-center shadow-lg">
-              <Shirt size={20} style={{ color: TICKET_INK }} strokeWidth={2} />
+            <div className="w-10 h-10 bg-blue-600 text-white rounded-xl flex items-center justify-center">
+              <Shirt size={20} strokeWidth={2} />
             </div>
             <div>
-              <h1 className="font-black text-lg leading-none" style={{ fontFamily: TICKET_FONT }}>DryMe</h1>
-              <p className="text-[11px] mt-1 tracking-[0.15em]" style={{ color: "#B5811E", fontFamily: TICKET_FONT }}>OWNER COUNTER</p>
+              <h1 className="font-extrabold text-lg leading-none text-slate-900">Dry<span className="text-blue-600">Me</span></h1>
+              <p className="text-xs mt-1 font-semibold text-slate-500">Owner dashboard</p>
             </div>
           </div>
 
           {/* OWNER CARD */}
-          <div className="border rounded-sm p-4 mb-6" style={{ borderColor: "rgba(255,255,255,0.15)" }}>
-            <div className="w-10 h-10 rounded-full border-2 flex items-center justify-center font-bold text-lg mb-2" style={{ borderColor: "#B5811E", color: "#B5811E", fontFamily: TICKET_FONT }}>
+          <div className="bg-blue-50 rounded-xl p-4 mb-6">
+            <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-lg mb-2">
               {user?.username?.charAt(0).toUpperCase()}
             </div>
-            <p className="font-semibold text-sm">{user?.username}</p>
-            <p className="text-[11px] mt-0.5 tracking-wide" style={{ color: "rgba(255,255,255,0.5)" }}>Shop Owner</p>
+            <p className="font-semibold text-sm text-slate-900">{user?.username}</p>
+            <p className="text-xs mt-0.5 text-slate-500">Shop owner</p>
           </div>
 
           {/* NAV */}
           <nav>
-            <p className="text-[11px] font-bold uppercase tracking-widest mb-3 px-2" style={{ color: "rgba(255,255,255,0.35)", fontFamily: TICKET_FONT }}>Menu</p>
+            <p className="text-xs font-bold text-slate-400 mb-3 px-3">Menu</p>
             <ul className="space-y-1">
               {[
                 { view: "overview", icon: <Home size={17} />, label: "Dashboard" },
@@ -830,17 +806,16 @@ const handleUseLocationForEditShop = () => {
                         fetchProfileData();
                       }
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-sm transition text-sm font-medium ${
-                      activeView === item.view ? "bg-white/10" : "hover:bg-white/5"
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition text-sm font-medium ${
+                      activeView === item.view ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                     }`}
-                    style={activeView === item.view ? { borderLeft: "3px solid #35548C" } : { borderLeft: "3px solid transparent" }}
                   >
                     <div className="flex items-center gap-3">
                       {item.icon}
                       {item.label}
                     </div>
                     {item.badge !== undefined && (
-                      <span className="text-xs px-2 py-0.5 rounded-full border" style={{ borderColor: "rgba(255,255,255,0.2)", fontFamily: TICKET_FONT }}>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
                         {item.badge}
                       </span>
                     )}
@@ -852,11 +827,10 @@ const handleUseLocationForEditShop = () => {
         </div>
 
         {/* LOGOUT */}
-        <div className="p-4 border-t" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+        <div className="p-4 border-t border-blue-100">
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 border hover:bg-white/5 px-4 py-3 rounded-sm transition text-sm font-semibold"
-            style={{ borderColor: "rgba(255,255,255,0.15)" }}
+            className="w-full flex items-center justify-center gap-2 border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-3 rounded-lg transition text-sm font-semibold"
           >
             <LogOut size={16} />
             Logout
@@ -872,14 +846,11 @@ const handleUseLocationForEditShop = () => {
           <div className="hidden md:block absolute top-0 right-0">
             <NotificationBell onSelect={handleNotificationSelect} />
           </div>
-          <p className="text-[11px] tracking-[0.3em] mb-1.5" style={{ fontFamily: TICKET_FONT, color: `${TICKET_INK}66` }}>
-            COUNTER · BUSINESS
-          </p>
           <h1 className="text-2xl md:text-3xl font-black" style={{ color: TICKET_INK }}>
             {activeView === "overview" ? (
               <>
                 {greeting},{" "}
-                <span style={{ color: "#35548C" }}>
+                <span style={{ color: "#2B6FB4" }}>
                   {user?.username?.charAt(0).toUpperCase() + user?.username?.slice(1)}
                 </span>
               </>
@@ -916,7 +887,7 @@ const handleUseLocationForEditShop = () => {
         {/* ANALYTICS — TOP ROW */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
           {[
-            { icon: <ShoppingCart size={18} />, ink: "#35548C", label: "Total Orders", value: fmt(overview.total_orders), sub: `${fmt(overview.orders_this_week)} this week`, onClick: () => setActiveView("orders") },
+            { icon: <ShoppingCart size={18} />, ink: "#2B6FB4", label: "Total Orders", value: fmt(overview.total_orders), sub: `${fmt(overview.orders_this_week)} this week`, onClick: () => setActiveView("orders") },
             { icon: <TrendingUp size={18} />, ink: "#3F6B47", label: "Earnings", value: walletData ? kes(walletData.lifetime_earned) : "—", sub: walletData ? `${kes(walletData.balance)} available` : "after commission", onClick: () => setActiveView("wallet") },
             { icon: <Users size={18} />, ink: "#8A6D3B", label: "Customers", value: fmt(overview.unique_customers), sub: "unique customers" },
             { icon: <Store size={18} />, ink: "#B5811E", label: "My Shops", value: statsData ? overview.shops_count : shops.length, sub: "active listings", onClick: () => setActiveView("shops") },
@@ -924,8 +895,8 @@ const handleUseLocationForEditShop = () => {
             <div
               key={stat.label}
               onClick={stat.onClick}
-              className={`rounded-sm p-5 border ${stat.onClick ? "cursor-pointer hover:shadow-sm transition" : ""}`}
-              style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1A` }}
+              className={`rounded-lg p-5 border ${stat.onClick ? "cursor-pointer hover:shadow-sm transition" : ""}`}
+              style={{ background: "#FFFFFF", borderColor: `${TICKET_INK}1A` }}
             >
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-9 h-9 rounded-full border-2 flex items-center justify-center" style={{ borderColor: stat.ink, color: stat.ink }}>
@@ -958,7 +929,7 @@ const handleUseLocationForEditShop = () => {
                   setActiveView("orders");
                   setOrderFilter(s.key);
                 }}
-                className="rounded-sm border p-4 text-center cursor-pointer"
+                className="rounded-lg border p-4 text-center cursor-pointer"
                 style={{ background: `${stamp.ink}0D`, borderColor: `${stamp.ink}30` }}
               >
                 <div className="flex justify-center mb-2" style={{ color: stamp.ink }}>{s.icon}</div>
@@ -971,10 +942,10 @@ const handleUseLocationForEditShop = () => {
 
 
         {/* RECENT ORDERS */}
-        <section className="rounded-sm border p-6" style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1A` }}>
+        <section className="rounded-lg border p-6" style={{ background: "#FFFFFF", borderColor: `${TICKET_INK}1A` }}>
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-bold" style={{ color: TICKET_INK }}>Recent Orders</h2>
-            <button onClick={() => setActiveView("orders")} className="text-xs font-semibold hover:underline" style={{ color: "#35548C" }}>View all →</button>
+            <button onClick={() => setActiveView("orders")} className="text-xs font-semibold hover:underline" style={{ color: "#2B6FB4" }}>View all →</button>
           </div>
 
           {orders.length === 0 ? (
@@ -985,14 +956,14 @@ const handleUseLocationForEditShop = () => {
           ) : (
             <div className="space-y-3">
               {orders.slice(0, 5).map((order) => (
-                <div key={order.id} className="flex items-center justify-between p-3.5 rounded-sm border" style={{ borderColor: `${TICKET_INK}15` }}>
+                <div key={order.id} className="flex items-center justify-between p-3.5 rounded-lg border" style={{ borderColor: `${TICKET_INK}15` }}>
                   <div>
                     <p className="text-sm font-bold" style={{ color: TICKET_INK }}>{order.user?.username}</p>
                     <p className="text-xs mt-0.5" style={{ color: `${TICKET_INK}80` }}>{order.service?.name} — {order.shop?.name}</p>
-                    <p className="text-xs font-bold mt-0.5" style={{ fontFamily: TICKET_FONT, color: "#35548C" }}>KES {order.total_price}</p>
+                    <p className="text-xs font-bold mt-0.5" style={{ fontFamily: TICKET_FONT, color: "#2B6FB4" }}>KES {order.total_price}</p>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
-                    <StatusStamp status={order.status} rotate={order.id % 2 === 0 ? -4 : 4} />
+                    <StatusStamp status={order.status} />
                     <span
                       className="text-[10px] font-bold"
                       style={{
@@ -1017,7 +988,7 @@ const handleUseLocationForEditShop = () => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
 
           {/* MY SHOPS */}
-          <section className="lg:col-span-2 bg-[#FBF8EF] rounded-sm border border-[#2B2A25]/10 shadow-sm p-6">
+          <section className="lg:col-span-2 bg-[#FFFFFF] rounded-lg border border-[#1E293B]/10 shadow-sm p-6">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-bold text-gray-800">My Shops</h2>
               <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{shops.length} shops</span>
@@ -1031,7 +1002,7 @@ const handleUseLocationForEditShop = () => {
             ) : (
               <div className="space-y-4">
                 {shops.map((shop) => (
-                  <div key={shop.id} className="border border-gray-100 rounded-sm overflow-hidden hover:shadow-md transition">
+                  <div key={shop.id} className="border border-gray-100 rounded-lg overflow-hidden hover:shadow-md transition">
                     <div className="h-44 bg-gray-100 overflow-hidden">
                       {shop.image ? (
                         <img src={shop.image} alt={shop.name} className="w-full h-full object-cover" />
@@ -1058,7 +1029,7 @@ const handleUseLocationForEditShop = () => {
                               onClick={handleUseLocationForEditShop}
                               disabled={locatingEditShopGPS}
                               className="flex items-center gap-1.5 text-xs font-semibold hover:opacity-80 disabled:opacity-50"
-                              style={{ color: "#35548C" }}
+                              style={{ color: "#2B6FB4" }}
                             >
                               <MapPin size={13} />
                               {locatingEditShopGPS ? "Locating..." : editShopForm.lat ? "Update pin" : "Pin exact location on map"}
@@ -1078,14 +1049,14 @@ const handleUseLocationForEditShop = () => {
                             className={`${inputClass} resize-none`} />
 
                           {editShopPreview && (
-                            <img src={editShopPreview} alt="Preview" className="w-full h-32 object-cover rounded-sm border border-gray-100" />
+                            <img src={editShopPreview} alt="Preview" className="w-full h-32 object-cover rounded-lg border border-gray-100" />
                           )}
 
                           <div>
                             <label className="block text-xs font-semibold text-gray-600 mb-1.5">Replace Image</label>
                             <input type="file" accept="image/*"
                               onChange={(e) => handleEditShopImageChange(e.target.files[0])}
-                              className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F0F4FA] file:text-[#35548C] hover:file:bg-[#DDE6F2]" />
+                              className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F3F8FD] file:text-[#2B6FB4] hover:file:bg-[#E5F0FA]" />
                           </div>
 
                           {editShopError && (
@@ -1096,14 +1067,14 @@ const handleUseLocationForEditShop = () => {
                             <button
                               onClick={() => handleSaveShopEdit(shop.id)}
                               disabled={savingShopEdit}
-                              className="flex-1 bg-[#35548C] hover:bg-[#2A4370] text-white py-2.5 rounded-sm font-bold text-xs transition disabled:opacity-50"
+                              className="flex-1 bg-[#2B6FB4] hover:bg-[#235A93] text-white py-2.5 rounded-lg font-bold text-xs transition disabled:opacity-50"
                             >
                               {savingShopEdit ? "Saving..." : "Save Changes"}
                             </button>
                             <button
                               onClick={handleCancelEditShop}
                               disabled={savingShopEdit}
-                              className="px-4 py-2.5 rounded-sm text-xs font-semibold text-gray-500 hover:text-gray-700 border border-gray-200"
+                              className="px-4 py-2.5 rounded-lg text-xs font-semibold text-gray-500 hover:text-gray-700 border border-gray-200"
                             >
                               Cancel
                             </button>
@@ -1149,7 +1120,7 @@ const handleUseLocationForEditShop = () => {
                                     fetchShopServices(shop.id);
                                   }
                                 }}
-                                className="text-xs text-[#4A6699] hover:underline font-medium"
+                                className="text-xs text-[#4189CB] hover:underline font-medium"
                               >
                                 {shopServices[shop.id] ? "Hide" : "Load"}
                               </button>
@@ -1163,22 +1134,22 @@ const handleUseLocationForEditShop = () => {
                               {(shopServices[shop.id] || []).map((service) => (
                                 <div key={service.id}>
                                   {editingService?.id === service.id ? (
-                                    <div className="flex gap-2 items-center bg-[#F0F4FA] rounded-sm p-2">
+                                    <div className="flex gap-2 items-center bg-[#F3F8FD] rounded-lg p-2">
                                       <input
                                         type="text"
                                         value={editingService.name}
                                         onChange={(e) => setEditingService({ ...editingService, name: e.target.value })}
-                                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs flex-1 focus:outline-none focus:ring-1 focus:ring-[#6884B4]"
+                                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs flex-1 focus:outline-none focus:ring-1 focus:ring-[#6FA8DB]"
                                       />
                                       <input
                                         type="number"
                                         value={editingService.price}
                                         onChange={(e) => setEditingService({ ...editingService, price: e.target.value })}
-                                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-[#6884B4]"
+                                        className="border border-gray-200 rounded-lg px-2 py-1.5 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-[#6FA8DB]"
                                       />
                                       <button
                                         onClick={() => handleEditService(service.id, shop.id)}
-                                        className="text-xs bg-[#35548C] text-white px-2.5 py-1.5 rounded-lg hover:bg-[#2A4370]"
+                                        className="text-xs bg-[#2B6FB4] text-white px-2.5 py-1.5 rounded-lg hover:bg-[#235A93]"
                                       >Save</button>
                                       <button
                                         onClick={() => setEditingService(null)}
@@ -1186,7 +1157,7 @@ const handleUseLocationForEditShop = () => {
                                       >Cancel</button>
                                     </div>
                                   ) : (
-                                    <div className="flex items-center justify-between bg-gray-50 rounded-sm px-3 py-2">
+                                    <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
                                       <div>
                                         <span className="text-sm font-semibold text-gray-800">{service.name}</span>
                                         <span className="text-xs text-gray-400 ml-2">
@@ -1196,7 +1167,7 @@ const handleUseLocationForEditShop = () => {
                                       <div className="flex gap-3">
                                         <button
                                           onClick={() => setEditingService({ id: service.id, name: service.name, price: service.price })}
-                                          className="text-xs text-[#4A6699] hover:underline font-medium"
+                                          className="text-xs text-[#4189CB] hover:underline font-medium"
                                         >Edit</button>
                                         <button
                                           onClick={() => handleDeleteService(service.id, shop.id)}
@@ -1219,10 +1190,10 @@ const handleUseLocationForEditShop = () => {
           </section>
 
           {/* ADD SHOP */}
-          <aside className="bg-[#FBF8EF] rounded-sm border border-[#2B2A25]/10 shadow-sm p-6 h-fit">
+          <aside className="bg-[#FFFFFF] rounded-lg border border-[#1E293B]/10 shadow-sm p-6 h-fit">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-bold text-gray-800">Add Shop</h2>
-              <div className="w-8 h-8 rounded-sm bg-[#F0F4FA] text-[#35548C] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-lg bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center">
                 <PlusCircle size={18} />
               </div>
             </div>
@@ -1240,7 +1211,7 @@ const handleUseLocationForEditShop = () => {
                   onClick={handleUseLocationForNewShop}
                   disabled={locatingShopGPS}
                   className="flex items-center gap-1.5 text-xs font-semibold hover:opacity-80 disabled:opacity-50"
-                  style={{ color: "#35548C" }}
+                  style={{ color: "#2B6FB4" }}
                 >
                   <MapPin size={13} />
                   {locatingShopGPS ? "Locating..." : shopForm.lat ? "Update pin" : "Pin exact location on map"}
@@ -1262,10 +1233,10 @@ const handleUseLocationForEditShop = () => {
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">Shop Image</label>
                 <input id="shop-image-input" type="file" accept="image/*"
                   onChange={(e) => setShopForm({ ...shopForm, image: e.target.files[0] })}
-                  className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F0F4FA] file:text-[#35548C] hover:file:bg-[#DDE6F2]" />
+                  className="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F3F8FD] file:text-[#2B6FB4] hover:file:bg-[#E5F0FA]" />
               </div>
               <button type="submit"
-                className="w-full bg-[#35548C] hover:bg-[#2A4370] text-white py-3 rounded-sm font-bold text-sm transition shadow-sm">
+                className="w-full bg-[#2B6FB4] hover:bg-[#235A93] text-white py-3 rounded-lg font-bold text-sm transition shadow-sm">
                 Create Shop
               </button>
             </form>
@@ -1278,10 +1249,10 @@ const handleUseLocationForEditShop = () => {
         </div>
 
         {/* ADD SERVICE */}
-        <section className="bg-[#FBF8EF] rounded-sm border border-[#2B2A25]/10 shadow-sm p-6 mb-6">
+        <section className="bg-[#FFFFFF] rounded-lg border border-[#1E293B]/10 shadow-sm p-6 mb-6">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-bold text-gray-800">Add Service</h2>
-            <div className="w-8 h-8 rounded-sm bg-[#F0F4FA] text-[#35548C] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center">
               <Tag size={18} />
             </div>
           </div>
@@ -1307,7 +1278,7 @@ const handleUseLocationForEditShop = () => {
               onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value })}
               className={inputClass} />
             <button type="submit"
-              className="bg-[#35548C] hover:bg-[#2A4370] text-white rounded-sm font-bold text-sm transition py-3 shadow-sm">
+              className="bg-[#2B6FB4] hover:bg-[#235A93] text-white rounded-lg font-bold text-sm transition py-3 shadow-sm">
               Add Service
             </button>
           </form>
@@ -1336,13 +1307,13 @@ const handleUseLocationForEditShop = () => {
             <div className="max-w-2xl space-y-6">
 
               {/* ACCOUNT DETAILS */}
-              <section className="bg-[#FBF8EF] rounded-sm border border-[#2B2A25]/10 shadow-sm p-6">
+              <section className="bg-[#FFFFFF] rounded-lg border border-[#1E293B]/10 shadow-sm p-6">
                 <div className="flex items-center justify-between mb-5">
                   <h2 className="font-bold text-lg text-gray-900">Account details</h2>
                   {!editingProfile && (
                     <button
                       onClick={handleStartEditProfile}
-                      className="flex items-center gap-1.5 text-sm font-semibold text-[#35548C] hover:text-[#223655]"
+                      className="flex items-center gap-1.5 text-sm font-semibold text-[#2B6FB4] hover:text-[#1D4A78]"
                     >
                       <Edit2 size={14} /> Edit
                     </button>
@@ -1352,28 +1323,28 @@ const handleUseLocationForEditShop = () => {
                 {!editingProfile ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3 py-2.5 border-b border-gray-50 last:border-0">
-                      <div className="w-8 h-8 rounded-full bg-[#F0F4FA] text-[#35548C] flex items-center justify-center shrink-0"><User size={15} /></div>
+                      <div className="w-8 h-8 rounded-full bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center shrink-0"><User size={15} /></div>
                       <div className="min-w-0">
                         <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wide">Username</p>
                         <p className="text-sm font-medium text-gray-800 truncate">{profileData.username}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 py-2.5 border-b border-gray-50 last:border-0">
-                      <div className="w-8 h-8 rounded-full bg-[#F0F4FA] text-[#35548C] flex items-center justify-center shrink-0"><Mail size={15} /></div>
+                      <div className="w-8 h-8 rounded-full bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center shrink-0"><Mail size={15} /></div>
                       <div className="min-w-0">
                         <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wide">Email</p>
                         <p className="text-sm font-medium text-gray-800 truncate">{profileData.email}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 py-2.5 border-b border-gray-50 last:border-0">
-                      <div className="w-8 h-8 rounded-full bg-[#F0F4FA] text-[#35548C] flex items-center justify-center shrink-0"><Phone size={15} /></div>
+                      <div className="w-8 h-8 rounded-full bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center shrink-0"><Phone size={15} /></div>
                       <div className="min-w-0">
                         <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wide">Phone</p>
                         <p className="text-sm font-medium text-gray-800 truncate">{profileData.phone || "Not set"}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 py-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#F0F4FA] text-[#35548C] flex items-center justify-center shrink-0"><MapPin size={15} /></div>
+                      <div className="w-8 h-8 rounded-full bg-[#F3F8FD] text-[#2B6FB4] flex items-center justify-center shrink-0"><MapPin size={15} /></div>
                       <div className="min-w-0">
                         <p className="text-[11px] text-gray-400 font-semibold uppercase tracking-wide">Shop location</p>
                         <p className="text-sm font-medium text-gray-800 truncate">{profileData.location || "Not set"}</p>
@@ -1412,14 +1383,14 @@ const handleUseLocationForEditShop = () => {
                       <button
                         onClick={handleSaveProfile}
                         disabled={savingProfile}
-                        className="flex items-center gap-1.5 bg-[#35548C] hover:bg-[#2A4370] text-white px-4 py-2.5 rounded-sm font-bold text-sm transition disabled:opacity-50"
+                        className="flex items-center gap-1.5 bg-[#2B6FB4] hover:bg-[#235A93] text-white px-4 py-2.5 rounded-lg font-bold text-sm transition disabled:opacity-50"
                       >
                         <Check size={15} /> {savingProfile ? "Saving..." : "Save changes"}
                       </button>
                       <button
                         onClick={handleCancelEditProfile}
                         disabled={savingProfile}
-                        className="px-4 py-2.5 rounded-sm text-sm font-semibold text-gray-500 hover:text-gray-700"
+                        className="px-4 py-2.5 rounded-lg text-sm font-semibold text-gray-500 hover:text-gray-700"
                       >
                         Cancel
                       </button>
@@ -1433,9 +1404,9 @@ const handleUseLocationForEditShop = () => {
               </section>
 
               {/* CHANGE PASSWORD */}
-              <section className="bg-[#FBF8EF] rounded-sm border border-[#2B2A25]/10 shadow-sm p-6">
+              <section className="bg-[#FFFFFF] rounded-lg border border-[#1E293B]/10 shadow-sm p-6">
                 <div className="flex items-center gap-2 mb-5">
-                  <Lock size={16} className="text-[#35548C]" />
+                  <Lock size={16} className="text-[#2B6FB4]" />
                   <h2 className="font-bold text-lg text-gray-900">Change password</h2>
                 </div>
 
@@ -1460,7 +1431,7 @@ const handleUseLocationForEditShop = () => {
                   <button
                     type="submit"
                     disabled={changingPassword}
-                    className="flex items-center gap-1.5 bg-[#35548C] hover:bg-[#2A4370] text-white px-4 py-2.5 rounded-sm font-bold text-sm transition disabled:opacity-50"
+                    className="flex items-center gap-1.5 bg-[#2B6FB4] hover:bg-[#235A93] text-white px-4 py-2.5 rounded-lg font-bold text-sm transition disabled:opacity-50"
                   >
                     <Lock size={14} /> {changingPassword ? "Updating..." : "Update password"}
                   </button>
@@ -1477,7 +1448,7 @@ const handleUseLocationForEditShop = () => {
               SETTINGS VIEW — Danger Zone
               =========================== */}
           <div className="max-w-2xl">
-            <section className="bg-[#FBF8EF] rounded-sm border border-[#9C3B2E]/25 shadow-sm p-6">
+            <section className="bg-[#FFFFFF] rounded-lg border border-[#9C3B2E]/25 shadow-sm p-6">
               <div className="flex items-center gap-2 mb-2">
                 <AlertTriangle size={18} className="text-red-500" />
                 <h2 className="font-bold text-lg text-gray-900">Danger Zone</h2>
@@ -1494,7 +1465,7 @@ const handleUseLocationForEditShop = () => {
                   {shops.map((shop) => (
                     <div
                       key={shop.id}
-                      className="flex items-center justify-between gap-3 p-4 border border-red-100 bg-red-50/40 rounded-sm"
+                      className="flex items-center justify-between gap-3 p-4 border border-red-100 bg-red-50/40 rounded-lg"
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-gray-900 truncate">{shop.name}</p>
@@ -1545,7 +1516,7 @@ const handleUseLocationForEditShop = () => {
                       ? "text-white"
                       : "bg-gray-100 text-gray-500 hover:bg-gray-200"
                   }`}
-                  style={orderFilter === f.key ? { background: TICKET_INK } : undefined}
+                  style={orderFilter === f.key ? { background: "#2B6FB4" } : undefined}
                 >
                   {f.label}
                   {f.count !== null && (
@@ -1560,16 +1531,16 @@ const handleUseLocationForEditShop = () => {
             </div>
 
             {orderList.loading ? (
-              <div className="text-center py-16 text-gray-400 text-sm border rounded-sm" style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1F` }}>
+              <div className="text-center py-16 text-gray-400 text-sm border rounded-lg" style={{ background: "#FFFFFF", borderColor: `${TICKET_INK}1F` }}>
                 Loading orders...
               </div>
             ) : orderList.error ? (
-              <div className="text-center py-16 text-sm border rounded-sm" style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1F` }}>
+              <div className="text-center py-16 text-sm border rounded-lg" style={{ background: "#FFFFFF", borderColor: `${TICKET_INK}1F` }}>
                 <p style={{ color: "#9C3B2E" }}>{orderList.error}</p>
                 <button
                   onClick={() => loadOrderList(orderFilter)}
-                  className="mt-3 px-5 py-2.5 rounded-sm text-white text-xs font-bold"
-                  style={{ background: "#35548C" }}
+                  className="mt-3 px-5 py-2.5 rounded-lg text-white text-xs font-bold"
+                  style={{ background: "#2B6FB4" }}
                 >
                   Try again
                 </button>
@@ -1579,7 +1550,7 @@ const handleUseLocationForEditShop = () => {
 
               if (filteredOrders.length === 0) {
                 return (
-                  <div className="text-center py-16 text-gray-400 text-sm border rounded-sm" style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1F` }}>
+                  <div className="text-center py-16 text-gray-400 text-sm border rounded-lg" style={{ background: "#FFFFFF", borderColor: `${TICKET_INK}1F` }}>
                     <ShoppingCart size={28} className="mx-auto mb-3 text-gray-200" />
                     No orders here
                   </div>
@@ -1588,232 +1559,154 @@ const handleUseLocationForEditShop = () => {
 
               return (
                 <>
-                <div className="space-y-4">
-                  {filteredOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="relative border rounded-sm shadow-sm"
-                      style={{ background: "#FBF8EF", borderColor: `${TICKET_INK}1F` }}
-                    >
-                      {/* punch hole — the tag this ticket hangs from */}
-                      <div
-                        className="absolute -top-2 left-5 w-3.5 h-3.5 rounded-full border"
-                        style={{ background: "#ffffff", borderColor: `${TICKET_INK}25` }}
-                      />
+                <div className="space-y-5">
+                  {filteredOrders.map((order) => {
+                    const deadEnd = order.status === "declined" || order.status === "cancelled";
 
-                      <div className="p-4 pt-5">
-                        <div className="flex items-start justify-between gap-3 mb-3">
-                          <div>
-                            <p className="text-[9px] tracking-[0.2em] mb-0.5" style={{ fontFamily: TICKET_FONT, color: `${TICKET_INK}66` }}>
-                              CLAIM No.
-                            </p>
-                            <p className="text-lg font-bold mb-1.5" style={{ fontFamily: TICKET_FONT, color: TICKET_INK }}>
-                              {String(order.id).padStart(5, "0")}
-                            </p>
-                            <p className="text-sm font-bold" style={{ color: TICKET_INK }}>{order.user?.username}</p>
-                            <p className="text-xs mt-0.5" style={{ color: `${TICKET_INK}99` }}>{order.service?.name} — {order.shop?.name}</p>
-                            <p className="text-xs font-bold mt-1" style={{ fontFamily: TICKET_FONT, color: "#35548C" }}>
-                              {isWeighInOrder(order)
-                                ? isWeighed(order)
-                                  ? `KES ${order.total_price} · ${formatKg(order.weight)} weighed (est. ${formatKg(order.estimated_weight)})`
-                                  : `Est. KES ${order.total_price} · about ${formatKg(order.estimated_weight)}`
-                                : `KES ${order.total_price} · ${order.quantity ? `${order.quantity} item${order.quantity === 1 ? "" : "s"}` : `${order.weight} kg`}`}
-                            </p>
-                            {order.pickup_date && (
-                              <p className="text-xs font-bold mt-1" style={{ fontFamily: TICKET_FONT, color: "#1C6E8C" }}>
-                                PICKUP · {pickupText(order)}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-col items-end gap-1.5 shrink-0">
-                            <StatusStamp status={order.status} rotate={order.id % 2 === 0 ? -4 : 4} />
-                            {order.owner_archived && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-semibold">
-                                Archived
-                              </span>
-                            )}
-                            <span
-                              className="text-[10px] font-bold"
-                              style={{
-                                fontFamily: TICKET_FONT,
-                                color: order.payment_status === "paid" ? "#3F6B47"
-                                  : order.payment_status === "pending_payment" ? "#B5811E"
-                                  : "#9C3B2E",
-                              }}
-                            >
-                              {order.payment_status.replace("_", " ").toUpperCase()}
-                            </span>
-                            {order.status !== "declined" && order.status !== "cancelled" && awaitingWeighIn(order) && (
-                              <span className="text-[10px] font-bold" style={{ fontFamily: TICKET_FONT, color: "#35548C" }}>
-                                AWAITING WEIGH-IN
-                              </span>
-                            )}
-                            {order.status !== "declined" && order.status !== "cancelled" && needsApproval(order) && (
-                              <span className="text-[10px] font-bold" style={{ fontFamily: TICKET_FONT, color: "#B5811E" }}>
-                                AWAITING APPROVAL
-                              </span>
-                            )}
-                          </div>
-                        </div>
+                    return (
+                      <article
+                        key={order.id}
+                        className="bg-white border border-blue-100 rounded-2xl shadow-[0_1px_2px_rgb(23_59_96/0.05),0_14px_28px_-22px_rgb(23_59_96/0.3)]"
+                      >
+                        <div className="p-5 sm:p-6 space-y-5">
 
-                        <div className="border-t border-dashed mb-3" style={{ borderColor: `${TICKET_INK}20` }} />
-
-                        {/* CUSTOMER CONTACT — the owner needs this to actually do the pickup */}
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mb-3 text-xs" style={{ color: `${TICKET_INK}CC` }}>
-                          <span>{order.customer_phone || "No phone on file"}</span>
-                          <span>{order.customer_location || "No location on file"}</span>
-                          <div className="flex gap-3 ml-auto">
-                            {order.customer_phone && (
-                              <a href={`tel:${order.customer_phone}`} className="flex items-center gap-1 font-semibold hover:underline" style={{ color: "#35548C" }}>
-                                <Phone size={11} /> Call
-                              </a>
-                            )}
-                            {getMapInfo(order) && (
-                              <a href={getMapInfo(order).url}
-                                target="_blank" rel="noreferrer"
-                                className="flex items-center gap-1 font-semibold hover:underline" style={{ color: "#3F6B47" }}>
-                                <MapPin size={11} /> {getMapInfo(order).label}
-                              </a>
-                            )}
-                            {/* HERE */}
-
-                            {getMapInfo(order) && (
-    <a href={getMapInfo(order).directionsUrl}
-      target="_blank" rel="noreferrer"
-      className="flex items-center gap-1 font-semibold hover:underline" style={{ color: "#1C6E8C" }}>
-      <Navigation size={11} /> Directions
-    </a>
-  )}
-
-                          </div>
-                        </div>
-
-                        {order.status === "declined" && order.decline_reason && (
-                          <div className="mb-3 p-3 border rounded-sm" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
-                            <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: "#9C3B2E" }}>You declined this order</p>
-                            <p className="text-sm" style={{ color: `${TICKET_INK}CC` }}>{order.decline_reason}</p>
-                            {order.refund_needed && (
-                              <p className="text-xs font-medium mt-2 pt-2 border-t" style={{ color: "#B5811E", borderColor: "#9C3B2E30" }}>
-                                ⚠ Already paid — process a manual M-Pesa refund.
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {order.status === "cancelled" && (
-                          <div className="mb-3 p-3 border rounded-sm" style={{ borderColor: `${TICKET_INK}20`, background: `${TICKET_INK}08` }}>
-                            <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: `${TICKET_INK}99` }}>
-                              <Ban size={12} className="inline mr-1" /> Customer cancelled this order
-                            </p>
-                            {order.refund_needed && (
-                              <p className="text-xs font-medium mt-2 pt-2 border-t" style={{ color: "#B5811E", borderColor: `${TICKET_INK}15` }}>
-                                ⚠ Already paid — process a manual M-Pesa refund.
-                              </p>
-                            )}
-                          </div>
-                        )}
-
-                        {/* WEIGH-IN — enter the real weight once the laundry is collected */}
-                        {order.status === "confirmed" && isWeighInOrder(order) && !order.owner_archived && (
-                          <WeighInPanel order={order} onWeighed={handleWeighed} />
-                        )}
-
-                        {/* ACTIONS */}
-                        {order.status !== "declined" && order.status !== "cancelled" && !order.owner_archived && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {order.status === "pending" && (
-                              <>
-                                <button onClick={() => handleStatusUpdate(order.id, "confirmed")}
-                                  className="px-3.5 py-1.5 text-xs font-bold rounded-sm text-white"
-                                  style={{ background: "#35548C" }}>
-                                  <ThumbsUp size={11} className="inline mr-1" /> Accept
-                                </button>
-                                <button onClick={() => handleStartDecline(order)}
-                                  className="px-3.5 py-1.5 text-xs font-bold rounded-sm border"
-                                  style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}>
-                                  <XCircle size={11} className="inline mr-1" /> Decline
-                                </button>
-                              </>
-                            )}
-                            {order.status === "confirmed" && (
-                              <>
-                                {canStartWashing(order) && (
-                                  <button onClick={() => handleStatusUpdate(order.id, "washing")}
-                                    className="px-3.5 py-1.5 text-xs font-bold rounded-sm text-white"
-                                    style={{ background: "#1C6E8C" }}>
-                                    <Droplets size={11} className="inline mr-1" /> Start Washing
-                                  </button>
-                                )}
-                                <button onClick={() => handleStartDecline(order)}
-                                  className="px-3.5 py-1.5 text-xs font-bold rounded-sm border"
-                                  style={{ borderColor: "#9C3B2E40", color: "#9C3B2E" }}>
-                                  <XCircle size={11} className="inline mr-1" /> Decline
-                                </button>
-                              </>
-                            )}
-                            {order.status === "washing" && (
-                              <button onClick={() => handleStatusUpdate(order.id, "completed")}
-                                className="px-3.5 py-1.5 text-xs font-bold rounded-sm text-white"
-                                style={{ background: "#3F6B47" }}>
-                                <CheckCircle2 size={11} className="inline mr-1" /> Mark Completed
-                              </button>
-                            )}
-                            {order.status === "completed" && !order.owner_archived && (
-                              <button onClick={() => handleArchive(order.id)}
-                                className="ml-auto flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-sm text-white"
-                                style={{ background: TICKET_INK }}>
-                                <Archive size={12} /> Archive
-                              </button>
-                            )}
-                          </div>
-                        )}
-
-                        {(order.status === "declined" || order.status === "cancelled") && !order.owner_archived && (
-                          <button onClick={() => handleArchive(order.id)}
-                            className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-sm text-white"
-                            style={{ background: TICKET_INK }}>
-                            <Archive size={12} /> Archive
-                          </button>
-                        )}
-
-                        {/* INLINE DECLINE FORM */}
-                        {decliningOrderId === order.id && (
-                          <div className="mt-3 p-4 border rounded-sm" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
-                            <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide mb-2" style={{ color: "#9C3B2E" }}>
-                              <XCircle size={13} /> Reason for declining (required)
-                            </label>
-                            <textarea
-                              value={declineReasonDraft}
-                              onChange={(e) => setDeclineReasonDraft(e.target.value)}
-                              maxLength={500}
-                              rows={3}
-                              placeholder="e.g. Fully booked today... The customer will see this."
-                              className="w-full text-sm border rounded-sm p-3 bg-white focus:outline-none focus:ring-2 resize-none"
-                              style={{ borderColor: "#9C3B2E40" }}
-                              autoFocus
-                            />
-                            <div className="flex items-center justify-between mt-2">
-                              <span className="text-[11px]" style={{ color: "#9C3B2E80" }}>{declineReasonDraft.length}/500</span>
-                              <div className="flex gap-2">
-                                <button onClick={handleCancelDecline} className="px-3 py-1.5 text-xs font-semibold hover:opacity-70" style={{ color: `${TICKET_INK}80` }}>
-                                  Cancel
-                                </button>
-                                <button
-                                  onClick={() => handleSubmitDecline(order.id)}
-                                  disabled={decliningSubmitId === order.id}
-                                  className="px-4 py-1.5 text-xs font-bold rounded-sm text-white disabled:opacity-50"
-                                  style={{ background: "#9C3B2E" }}
-                                >
-                                  {decliningSubmitId === order.id ? "Declining..." : "Confirm decline"}
-                                </button>
-                              </div>
+                          {/* WHICH ORDER, AND WHERE IT STANDS */}
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-500">Order</p>
+                              <h3 className="text-2xl font-extrabold text-slate-900 leading-tight">#{padId(order.id)}</h3>
                             </div>
-                            {declineError && <p className="text-xs mt-2" style={{ color: "#9C3B2E" }}>{declineError}</p>}
+                            <StatusStamp status={order.status} />
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+
+                          <div>
+                            <StatusBanner order={order} role="owner" />
+                            <OrderSections order={order} role="owner" />
+                          </div>
+
+                          {order.customer_notes && (
+                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                              <p className="text-xs font-bold uppercase tracking-wide text-amber-800 mb-1">Customer note</p>
+                              <p className="text-sm text-slate-800 whitespace-pre-wrap">{order.customer_notes}</p>
+                            </div>
+                          )}
+
+                          {order.status === "declined" && (
+                            <div className="rounded-xl border p-4" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
+                              <p className="text-xs font-bold uppercase tracking-wide mb-1" style={{ color: "#9C3B2E" }}>You declined this order</p>
+                              {order.decline_reason && <p className="text-sm text-slate-800">{order.decline_reason}</p>}
+                              {order.refund_needed && (
+                                <p className="text-sm font-medium mt-3 pt-3 border-t" style={{ color: "#B5811E", borderColor: "#9C3B2E30" }}>
+                                  Already paid. Process a manual M-Pesa refund.
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {order.status === "cancelled" && (
+                            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">
+                                <Ban size={13} /> Customer cancelled this order
+                              </p>
+                              {order.refund_needed && (
+                                <p className="text-sm font-medium mt-3 pt-3 border-t border-slate-200" style={{ color: "#B5811E" }}>
+                                  Already paid. Process a manual M-Pesa refund.
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* WEIGH-IN: enter the real weight once the laundry is collected */}
+                          {order.status === "confirmed" && isWeighInOrder(order) && !order.owner_archived && (
+                            <WeighInPanel order={order} onWeighed={handleWeighed} />
+                          )}
+
+                          {/* ACTIONS */}
+                          {!order.owner_archived && (
+                            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-5 border-t border-blue-100">
+                              {order.status === "pending" && (
+                                <>
+                                  <button onClick={() => handleStatusUpdate(order.id, "confirmed")} className={ACTION_BTN} style={{ background: "#2B6FB4" }}>
+                                    <ThumbsUp size={15} /> Accept order
+                                  </button>
+                                  <button
+                                    onClick={() => handleStartDecline(order)}
+                                    className={`${ACTION_BTN} !text-red-700 border border-red-200 bg-white hover:bg-red-50`}
+                                  >
+                                    <XCircle size={15} /> Decline
+                                  </button>
+                                </>
+                              )}
+
+                              {order.status === "confirmed" && (
+                                <>
+                                  {canStartWashing(order) && (
+                                    <button onClick={() => handleStatusUpdate(order.id, "washing")} className={ACTION_BTN} style={{ background: "#1C6E8C" }}>
+                                      <Droplets size={15} /> Start washing
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => handleStartDecline(order)}
+                                    className={`${ACTION_BTN} !text-red-700 border border-red-200 bg-white hover:bg-red-50`}
+                                  >
+                                    <XCircle size={15} /> Decline
+                                  </button>
+                                </>
+                              )}
+
+                              {order.status === "washing" && (
+                                <button onClick={() => handleStatusUpdate(order.id, "completed")} className={ACTION_BTN} style={{ background: "#3F6B47" }}>
+                                  <CheckCircle2 size={15} /> Mark completed
+                                </button>
+                              )}
+
+                              {(order.status === "completed" || deadEnd) && (
+                                <button onClick={() => handleArchive(order.id)} className={`${ACTION_BTN} bg-slate-700 hover:bg-slate-800`}>
+                                  <Archive size={15} /> Archive
+                                </button>
+                              )}
+                            </div>
+                          )}
+
+                          {/* DECLINE: the reason the customer will see */}
+                          {decliningOrderId === order.id && (
+                            <div className="rounded-xl border p-4" style={{ borderColor: "#9C3B2E40", background: "#9C3B2E0D" }}>
+                              <label htmlFor={`decline-${order.id}`} className="flex items-center gap-1.5 text-sm font-bold mb-2" style={{ color: "#9C3B2E" }}>
+                                <XCircle size={15} /> Why are you declining? (the customer will see this)
+                              </label>
+                              <textarea
+                                id={`decline-${order.id}`}
+                                value={declineReasonDraft}
+                                onChange={(e) => setDeclineReasonDraft(e.target.value)}
+                                maxLength={500}
+                                rows={3}
+                                placeholder="e.g. Fully booked today, can't handle this fabric..."
+                                className="w-full text-base border border-red-200 rounded-lg p-3 bg-white focus:outline-none focus:ring-4 focus:ring-red-100 resize-none"
+                                autoFocus
+                              />
+                              <div className="flex items-center justify-between gap-3 mt-3">
+                                <span className="text-xs text-slate-500">{declineReasonDraft.length}/500</span>
+                                <div className="flex gap-2">
+                                  <button onClick={handleCancelDecline} className="min-h-[44px] px-4 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                                    Cancel
+                                  </button>
+                                  <button
+                                    onClick={() => handleSubmitDecline(order.id)}
+                                    disabled={decliningSubmitId === order.id}
+                                    className="min-h-[44px] px-5 rounded-lg text-sm font-bold text-white disabled:opacity-50"
+                                    style={{ background: "#9C3B2E" }}
+                                  >
+                                    {decliningSubmitId === order.id ? "Declining..." : "Confirm decline"}
+                                  </button>
+                                </div>
+                              </div>
+                              {declineError && <p role="alert" className="text-sm mt-2" style={{ color: "#9C3B2E" }}>{declineError}</p>}
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
                 </div>
 
                 {orderList.hasMore && (
@@ -1821,8 +1714,8 @@ const handleUseLocationForEditShop = () => {
                     type="button"
                     onClick={loadMoreOrders}
                     disabled={orderList.loadingMore}
-                    className="w-full mt-4 min-h-[48px] rounded-sm border-2 text-sm font-bold disabled:opacity-60"
-                    style={{ borderColor: "#35548C40", color: "#35548C" }}
+                    className="w-full mt-4 min-h-[48px] rounded-lg border-2 text-sm font-bold disabled:opacity-60"
+                    style={{ borderColor: "#2B6FB440", color: "#2B6FB4" }}
                   >
                     {orderList.loadingMore ? "Loading..." : "Load more orders"}
                   </button>
