@@ -60,7 +60,7 @@ function bannerFor(order, role) {
     default:
       return owner
         ? { title: "New order", ink: BLUE, Icon: Clock, text: "Accept or decline this order." }
-        : { title: "Waiting for the shop", ink: AMBER, Icon: Clock, text: `${shop} will accept or decline your order soon.` };
+        : { title: "Waiting for the shop", ink: AMBER, Icon: Clock, text: `${shop} is reviewing your order.` };
   }
 }
 

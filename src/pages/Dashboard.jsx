@@ -955,7 +955,7 @@ const handleUseLocationForEditShop = () => {
             </div>
           ) : (
             <div className="space-y-3">
-              {orders.slice(0, 5).map((order) => (
+              {orders.slice(0, 2).map((order) => (
                 <div key={order.id} className="flex items-center justify-between p-3.5 rounded-lg border" style={{ borderColor: `${TICKET_INK}15` }}>
                   <div>
                     <p className="text-sm font-bold" style={{ color: TICKET_INK }}>{order.user?.username}</p>
