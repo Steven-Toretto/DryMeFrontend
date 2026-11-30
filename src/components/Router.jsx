@@ -12,6 +12,7 @@ import Dashboard from "../pages/Dashboard";
 import ShopDetails from "../pages/ShopDetails";
 import BookPickup from "../pages/BookPickup";
 import Services from "../pages/Services";
+import Pricing from "../pages/Pricing";
 import Home from "../pages/Home";
 import EditShop from "../pages/EditShop";
 import Profile from "../pages/Profile";
@@ -37,6 +38,7 @@ export default function Router() {
         <Route path="shop/:id" element={<ShopDetails />} />
         <Route path="shop/:id/book" element={<BookPickup />} />
         <Route path="services" element={<Services />} />
+        <Route path="pricing" element={<Pricing />} />
         <Route path="about" element={<About />} />
         <Route path="contact" element={<Contact />} />
         <Route path="login" element={<Login />} />

@@ -30,6 +30,7 @@ function Nav() {
     { to: "/shops", label: "Shops" },
     ...(token ? [{ to: "/orders", label: "My Orders" }] : []),
     { to: "/services", label: "Services" },
+    { to: "/pricing", label: "Pricing" },
     { to: "/about", label: "About" },
     { to: "/contact", label: "Contact" },
   ];
