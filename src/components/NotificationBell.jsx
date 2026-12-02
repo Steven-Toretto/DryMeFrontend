@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell, ThumbsUp, Droplets, CheckCircle2, XCircle, Ban, Star, ArrowDownLeft, Wallet, Scale, AlertTriangle,
+  Package, Truck, PackageCheck,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import { getNotifications, getUnreadCount, markNotificationsRead } from "../api";
@@ -19,7 +20,10 @@ const EMPTY_LIST = { items: [], page: 1, hasMore: false, loading: false, loading
 function TypeIcon({ type }) {
   switch (type) {
     case "order_confirmed": return <ThumbsUp size={15} />;
+    case "order_picked_up": return <Package size={15} />;
     case "order_washing": return <Droplets size={15} />;
+    case "order_delivering": return <Truck size={15} />;
+    case "order_delivered": return <PackageCheck size={15} />;
     case "order_completed": return <CheckCircle2 size={15} />;
     case "order_declined": return <XCircle size={15} />;
     case "order_cancelled": return <Ban size={15} />;
@@ -266,4 +270,3 @@ function NotificationBell({ tone = "light", onSelect }) {
 }
 
 export default NotificationBell;
-

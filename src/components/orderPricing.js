@@ -18,9 +18,9 @@ export const needsApproval = (order) => isWeighInOrder(order) && order.price_sta
 export const paymentLocked = (order) =>
   order?.payment_status === "paid" || order?.payment_status === "pending_payment";
 
-// The shop may enter or correct the weight: accepted order, not yet paid.
+// The shop may enter or correct the weight: accepted (or already picked up) order, not yet paid.
 export const canWeigh = (order) =>
-  isWeighInOrder(order) && order.status === "confirmed" && !paymentLocked(order);
+  isWeighInOrder(order) && (order.status === "confirmed" || order.status === "picked_up") && !paymentLocked(order);
 
 // The customer may be asked to pay: per-item and older orders always, weigh-in orders once final.
 export const canPay = (order) => !isWeighInOrder(order) || order.price_status === "final";

@@ -10,7 +10,7 @@ import {
   Archive, Package, Droplets,
   CheckCircle2, RotateCcw, CreditCard,
   Shirt, StickyNote, Pencil, ChevronDown,
-  ThumbsUp, XCircle, AlertTriangle, Ban, Star, Scale,
+  ThumbsUp, XCircle, AlertTriangle, Ban, Star, Scale, Truck, PackageCheck,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import WeighInPanel from "../components/WeighInPanel";
@@ -35,11 +35,17 @@ const PAGE_STYLE = { backgroundColor: "#F3F8FD" };
 const STAMP_STYLES = {
   pending:   { label: "Pending",   ink: "#B5811E" },
   confirmed: { label: "Confirmed", ink: "#2B6FB4" },
+  picked_up: { label: "Picked up", ink: "#6D5BD0" },
   washing:   { label: "Washing",   ink: "#1C6E8C" },
   completed: { label: "Completed",  ink: "#3F6B47" },
+  out_for_delivery: { label: "Out for delivery", ink: "#C2410C" },
+  delivered: { label: "Delivered", ink: "#047857" },
   declined:  { label: "Declined",  ink: "#9C3B2E" },
   cancelled: { label: "Cancelled",      ink: "#6B675D" },
 };
+
+// Once the laundry has been washed (or is on its way) the customer can no longer edit their note.
+const NOTE_LOCKED = ["washing", "picked_up", "completed", "out_for_delivery", "delivered", "declined", "cancelled"];
 
 function getStamp(status) {
   return STAMP_STYLES[status] || { label: (status || "—").toUpperCase(), ink: "#6B675D" };
@@ -449,7 +455,7 @@ function Orders() {
               const paymentInfo = getPaymentLabel(order.payment_status);
               const isDeadEnd = order.status === "declined" || order.status === "cancelled";
               const isExpanded = !!expandedIds[order.id];
-              const hasTimelineExtras = order.confirmed_at || order.weighed_at || order.washing_at || order.completed_at || order.declined_at || order.cancelled_at;
+              const hasTimelineExtras = order.confirmed_at || order.weighed_at || order.picked_up_at || order.washing_at || order.completed_at || order.out_for_delivery_at || order.delivered_at || order.declined_at || order.cancelled_at;
               const change = priceChange(order);
 
               return (
@@ -550,7 +556,7 @@ function Orders() {
                                 <StickyNote size={13} /> Your note
                               </p>
                               {activeTab !== "archived" &&
-                                !["washing", "completed", "declined", "cancelled"].includes(order.status) && (
+                                !NOTE_LOCKED.includes(order.status) && (
                                 <button
                                   onClick={() => handleStartEditNote(order)}
                                   className="shrink-0 hover:opacity-70"
@@ -565,7 +571,7 @@ function Orders() {
                           </div>
                         ) : (
                           activeTab !== "archived" &&
-                          !["washing", "completed", "declined", "cancelled"].includes(order.status) && (
+                          !NOTE_LOCKED.includes(order.status) && (
                             <button
                               onClick={() => handleStartEditNote(order)}
                               className="flex items-center gap-1.5 text-xs font-semibold hover:underline"
@@ -676,7 +682,7 @@ function Orders() {
                     )}
 
                     {/* WEIGH-IN — OWNER: enter the real weight once the laundry is collected */}
-                    {role === "owner" && activeTab !== "archived" && order.status === "confirmed" && isWeighInOrder(order) && (
+                    {role === "owner" && activeTab !== "archived" && ["confirmed", "picked_up"].includes(order.status) && isWeighInOrder(order) && (
                       <WeighInPanel order={order} onWeighed={mergeOrder} />
                     )}
 
@@ -700,6 +706,11 @@ function Orders() {
 
                         {order.status === "confirmed" && (
                           <>
+                            <button onClick={() => handleStatusUpdate(order.id, "picked_up")}
+                              className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                              style={{ background: "#6D5BD0" }}>
+                              <Package size={11} className="inline mr-1" /> Mark Picked Up
+                            </button>
                             {canStartWashing(order) && (
                               <button onClick={() => handleStatusUpdate(order.id, "washing")}
                                 className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
@@ -715,6 +726,14 @@ function Orders() {
                           </>
                         )}
 
+                        {order.status === "picked_up" && canStartWashing(order) && (
+                          <button onClick={() => handleStatusUpdate(order.id, "washing")}
+                            className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                            style={{ background: "#1C6E8C" }}>
+                            <Droplets size={11} className="inline mr-1" /> Start Washing
+                          </button>
+                        )}
+
                         {order.status === "washing" && (
                           <button onClick={() => handleStatusUpdate(order.id, "completed")}
                             className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
@@ -723,7 +742,30 @@ function Orders() {
                           </button>
                         )}
 
-                        {order.status === "completed" && !order.owner_archived && (
+                        {order.status === "completed" && (
+                          <>
+                            <button onClick={() => handleStatusUpdate(order.id, "out_for_delivery")}
+                              className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                              style={{ background: "#C2410C" }}>
+                              <Truck size={11} className="inline mr-1" /> Out For Delivery
+                            </button>
+                            <button onClick={() => handleStatusUpdate(order.id, "delivered")}
+                              className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                              style={{ background: "#047857" }}>
+                              <PackageCheck size={11} className="inline mr-1" /> Mark Delivered
+                            </button>
+                          </>
+                        )}
+
+                        {order.status === "out_for_delivery" && (
+                          <button onClick={() => handleStatusUpdate(order.id, "delivered")}
+                            className="px-4 py-2 text-xs font-bold rounded-lg text-white capitalize transition"
+                            style={{ background: "#047857" }}>
+                            <PackageCheck size={11} className="inline mr-1" /> Mark Delivered
+                          </button>
+                        )}
+
+                        {order.status === "delivered" && !order.owner_archived && (
                           <button onClick={() => handleArchive(order.id)}
                             className="ml-auto flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg text-white transition"
                             style={{ background: INK }}>
@@ -804,7 +846,7 @@ function Orders() {
 
                     {/* CUSTOMER ARCHIVE */}
                     {role === "customer" && activeTab !== "archived" &&
-                      (order.status === "completed" || order.status === "declined" || order.status === "cancelled") && !order.customer_archived && (
+                      (order.status === "delivered" || order.status === "declined" || order.status === "cancelled") && !order.customer_archived && (
                       <div className="mb-5">
                         <button onClick={() => handleArchive(order.id)}
                           className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg text-white transition"
@@ -826,7 +868,7 @@ function Orders() {
                     )}
 
                     {/* ⭐ RATE THIS ORDER — customer, completed orders only */}
-                    {role === "customer" && order.status === "completed" && (
+                    {role === "customer" && ["completed", "delivered"].includes(order.status) && (
                       <div className="mb-5">
                         {order.has_review ? (
                           <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: "#B5811E" }}>
@@ -929,11 +971,14 @@ function Orders() {
                                   { key: "placed", label: "Order placed", time: order.created_at, ink: "#2B6FB4", icon: <Package size={11} /> },
                                   order.confirmed_at && { key: "confirmed", label: "Confirmed by shop", time: order.confirmed_at, ink: "#2B6FB4", icon: <ThumbsUp size={11} /> },
                                   order.weighed_at && { key: "weighed", label: "Laundry weighed", time: order.weighed_at, ink: "#1C6E8C", icon: <Scale size={11} /> },
+                                  order.picked_up_at && { key: "picked_up", label: "Laundry picked up", time: order.picked_up_at, ink: "#6D5BD0", icon: <Package size={11} /> },
                                   order.washing_at && { key: "washing", label: "Washing started", time: order.washing_at, ink: "#1C6E8C", icon: <Droplets size={11} /> },
                                   order.completed_at && { key: "completed", label: "Completed", time: order.completed_at, ink: "#3F6B47", icon: <CheckCircle2 size={11} /> },
+                                  order.out_for_delivery_at && { key: "out_for_delivery", label: "Out for delivery", time: order.out_for_delivery_at, ink: "#C2410C", icon: <Truck size={11} /> },
+                                  order.delivered_at && { key: "delivered", label: "Delivered", time: order.delivered_at, ink: "#047857", icon: <PackageCheck size={11} /> },
                                   order.declined_at && { key: "declined", label: "Declined", time: order.declined_at, ink: "#9C3B2E", icon: <XCircle size={11} /> },
                                   order.cancelled_at && { key: "cancelled", label: "Cancelled", time: order.cancelled_at, ink: "#6B675D", icon: <Ban size={11} /> },
-                                ].filter(Boolean).map((step, i, arr) => (
+                                ].filter(Boolean).sort((a, b) => new Date(a.time) - new Date(b.time)).map((step, i, arr) => (
                                   <div key={step.key} className="flex gap-3">
                                     <div className="flex flex-col items-center">
                                       <div className="w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0" style={{ borderColor: step.ink, color: step.ink }}>

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import {
   AlertTriangle, Ban, CalendarDays, CheckCircle2, Clock, CreditCard, Droplets, MapPin, Navigation,
-  Package, Phone, Scale, Shirt, Star, Store, XCircle,
+  Package, PackageCheck, Phone, Scale, Shirt, Star, Store, Truck, XCircle,
 } from "lucide-react";
 import { kes } from "./walletFormat";
 import { pickupText } from "./bookingFormat";
@@ -19,6 +19,8 @@ const RED = "#9C3B2E";
 const AMBER = "#B5811E";
 const BLUE = "#2B6FB4";
 const TEAL = "#1C6E8C";
+const VIOLET = "#6D5BD0";
+const ORANGE = "#C2410C";
 const GREY = "#64748B";
 
 // ===========================
@@ -34,29 +36,50 @@ function bannerFor(order, role) {
       return { title: "Order declined", ink: RED, Icon: XCircle, text: owner ? "You declined this order." : `${shop} couldn't take this order.` };
     case "cancelled":
       return { title: "Order cancelled", ink: GREY, Icon: Ban, text: owner ? "The customer cancelled this order." : "You cancelled this order." };
+    case "delivered":
+      return { title: "Delivered", ink: GREEN, Icon: PackageCheck, text: owner ? "The laundry is back with the customer." : "Your laundry has been delivered. Thank you for using DryMe." };
+    case "out_for_delivery":
+      return { title: "Out for delivery", ink: ORANGE, Icon: Truck, text: owner ? "Mark it delivered once the customer has it." : `${shop} is bringing your laundry back to you.` };
     case "completed":
-      return { title: "Order completed", ink: GREEN, Icon: CheckCircle2, text: owner ? "This order is done." : "Your laundry is ready. Thank you for using DryMe." };
+      return { title: "Washed and ready", ink: GREEN, Icon: CheckCircle2, text: owner ? "Send it back to the customer, then mark it delivered." : "Your laundry is clean and will be on its way back to you soon." };
     case "washing":
       return { title: "Being washed", ink: TEAL, Icon: Droplets, text: owner ? "Mark it completed when it is ready." : `${shop} is washing your laundry.` };
     case "confirmed":
+    case "picked_up": {
+      const pickedUp = order.status === "picked_up";
+      const PICKED = { title: "Laundry picked up", ink: VIOLET, Icon: Package };
+
       if (needsApproval(order)) {
         return owner
           ? { title: "Waiting for the customer", ink: AMBER, Icon: AlertTriangle, text: "The weighed price is above the estimate. The customer has to accept it before paying." }
           : { title: "Please approve the new price", ink: AMBER, Icon: AlertTriangle, text: "The weighed price is above your estimate. Accept it to pay, or cancel the order." };
       }
+
       if (awaitingWeighIn(order)) {
+        if (pickedUp) {
+          return { ...PICKED, text: owner ? "Weigh it and enter the weight below. The customer pays the final price after that." : `${shop} has your laundry and will weigh it. You pay the final price after that.` };
+        }
         return owner
           ? { title: "Weigh the laundry at pickup", ink: BLUE, Icon: Scale, text: "Enter the real weight below so the customer can pay the final price." }
           : { title: "Order accepted", ink: BLUE, Icon: Scale, text: "The shop weighs your laundry at pickup. You pay the final price after that." };
       }
+
       if (!isWeighInOrder(order)) {
+        if (pickedUp) {
+          return { ...PICKED, text: owner ? "Start washing when you are ready." : paid ? "Paid. The shop will wash it next." : "The shop will wash it next. You can pay with M-Pesa below." };
+        }
         return owner
           ? { title: "Order accepted", ink: BLUE, Icon: Package, text: "Collect the laundry and start washing when you are ready." }
           : { title: paid ? "Paid" : "Ready to pay", ink: paid ? GREEN : AMBER, Icon: paid ? CheckCircle2 : CreditCard, text: paid ? "The shop will collect your laundry at the time you chose." : "Pay with M-Pesa below." };
       }
+
+      if (pickedUp) {
+        return { ...PICKED, text: owner ? (paid ? "Paid. You can start washing." : "Start washing once the customer has paid.") : (paid ? "Paid. The shop will wash it next." : "The final price is set. Pay with M-Pesa below.") };
+      }
       return paid
         ? { title: "Paid", ink: GREEN, Icon: CheckCircle2, text: owner ? "You can start washing." : "The shop will wash your laundry next." }
         : { title: owner ? "Waiting for payment" : "Ready to pay", ink: AMBER, Icon: CreditCard, text: owner ? "Start washing once the customer has paid." : "The final price is set. Pay with M-Pesa below." };
+    }
     default:
       return owner
         ? { title: "New order", ink: BLUE, Icon: Clock, text: "Accept or decline this order." }

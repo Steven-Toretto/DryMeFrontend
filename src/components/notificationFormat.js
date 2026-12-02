@@ -10,7 +10,7 @@ const WALLET_TYPES = new Set([
 
 const GOOD = new Set([
   "order_confirmed", "order_completed", "payout_paid", "wallet_credited", "payout_approved",
-  "order_weighed", "price_accepted",
+  "order_weighed", "price_accepted", "order_delivered",
 ]);
 const BAD = new Set(["order_declined", "order_cancelled", "payout_rejected", "payout_failed"]);
 
@@ -32,6 +32,8 @@ export const notificationInk = (type) => {
   if (BAD.has(type)) return "#9C3B2E";
   if (GOOD.has(type)) return "#3F6B47";
   if (type === "new_review" || type === "price_approval") return "#B5811E";
+  if (type === "order_picked_up") return "#6D5BD0";
+  if (type === "order_delivering") return "#C2410C";
   return "#35548C";
 };
 
@@ -53,4 +55,3 @@ export const badgeText = (count) => {
   if (n <= 0) return "";
   return n > 9 ? "9+" : String(n);
 };
-

@@ -25,7 +25,7 @@ import {
   Trash2, Edit2, Users, LogOut, Tag,
   Image as ImageIcon, Menu, X, TrendingUp,
   CheckCircle2, Clock, Droplets, ThumbsUp, XCircle, Archive, Ban,
-  User, Phone, MapPin, Mail, Lock, Check, Settings, AlertTriangle, Shirt, Wallet,
+  User, Phone, MapPin, Mail, Lock, Check, Settings, AlertTriangle, Shirt, Wallet, Package, PackageCheck, Truck,
 } from "lucide-react";
 import { AuthContext } from "../context/AuthContext";
 import WalletView from "../components/WalletView";
@@ -47,8 +47,11 @@ const TICKET_FONT = "inherit";
 const STAMP_STYLES = {
   pending:   { label: "Pending",   ink: "#B5811E" },
   confirmed: { label: "Confirmed", ink: "#2B6FB4" },
+  picked_up: { label: "Picked up", ink: "#6D5BD0" },
   washing:   { label: "Washing",   ink: "#1C6E8C" },
   completed: { label: "Completed",  ink: "#3F6B47" },
+  out_for_delivery: { label: "Out for delivery", ink: "#C2410C" },
+  delivered: { label: "Delivered", ink: "#047857" },
   declined:  { label: "Declined",  ink: "#9C3B2E" },
   cancelled: { label: "Cancelled",      ink: "#6B675D" },
 };
@@ -911,12 +914,15 @@ const handleUseLocationForEditShop = () => {
         </div>
 
         {/* STATUS BREAKDOWN */}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-4 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
           {[
             { key: "pending", icon: <Clock size={18} />, value: fmt(statusCounts.pending) },
             { key: "confirmed", icon: <ThumbsUp size={18} />, value: fmt(statusCounts.confirmed) },
+            { key: "picked_up", icon: <Package size={18} />, value: fmt(statusCounts.picked_up) },
             { key: "washing", icon: <Droplets size={18} />, value: fmt(statusCounts.washing) },
             { key: "completed", icon: <CheckCircle2 size={18} />, value: fmt(statusCounts.completed) },
+            { key: "out_for_delivery", icon: <Truck size={18} />, value: fmt(statusCounts.out_for_delivery) },
+            { key: "delivered", icon: <PackageCheck size={18} />, value: fmt(statusCounts.delivered) },
             { key: "declined", icon: <XCircle size={18} />, value: fmt(statusCounts.declined) },
             { key: "cancelled", icon: <Ban size={18} />, value: fmt(statusCounts.cancelled) },
           ].map((s) => {
@@ -955,7 +961,7 @@ const handleUseLocationForEditShop = () => {
             </div>
           ) : (
             <div className="space-y-3">
-              {orders.slice(0, 2).map((order) => (
+              {orders.slice(0, 5).map((order) => (
                 <div key={order.id} className="flex items-center justify-between p-3.5 rounded-lg border" style={{ borderColor: `${TICKET_INK}15` }}>
                   <div>
                     <p className="text-sm font-bold" style={{ color: TICKET_INK }}>{order.user?.username}</p>
@@ -1502,8 +1508,11 @@ const handleUseLocationForEditShop = () => {
                 { key: "all", label: "All", count: chip(overview.listed_total) },
                 { key: "pending", label: "Pending", count: chip(listedCounts.pending) },
                 { key: "confirmed", label: "Confirmed", count: chip(listedCounts.confirmed) },
+                { key: "picked_up", label: "Picked up", count: chip(listedCounts.picked_up) },
                 { key: "washing", label: "Washing", count: chip(listedCounts.washing) },
                 { key: "completed", label: "Completed", count: chip(listedCounts.completed) },
+                { key: "out_for_delivery", label: "Out for delivery", count: chip(listedCounts.out_for_delivery) },
+                { key: "delivered", label: "Delivered", count: chip(listedCounts.delivered) },
                 { key: "declined", label: "Declined", count: chip(listedCounts.declined) },
                 { key: "cancelled", label: "Cancelled", count: chip(listedCounts.cancelled) },
                 { key: "archived", label: "Archived", count: chip(overview.archived_count) },
@@ -1617,7 +1626,7 @@ const handleUseLocationForEditShop = () => {
                           )}
 
                           {/* WEIGH-IN: enter the real weight once the laundry is collected */}
-                          {order.status === "confirmed" && isWeighInOrder(order) && !order.owner_archived && (
+                          {["confirmed", "picked_up"].includes(order.status) && isWeighInOrder(order) && !order.owner_archived && (
                             <WeighInPanel order={order} onWeighed={handleWeighed} />
                           )}
 
@@ -1640,6 +1649,9 @@ const handleUseLocationForEditShop = () => {
 
                               {order.status === "confirmed" && (
                                 <>
+                                  <button onClick={() => handleStatusUpdate(order.id, "picked_up")} className={ACTION_BTN} style={{ background: "#6D5BD0" }}>
+                                    <Package size={15} /> Mark picked up
+                                  </button>
                                   {canStartWashing(order) && (
                                     <button onClick={() => handleStatusUpdate(order.id, "washing")} className={ACTION_BTN} style={{ background: "#1C6E8C" }}>
                                       <Droplets size={15} /> Start washing
@@ -1654,13 +1666,36 @@ const handleUseLocationForEditShop = () => {
                                 </>
                               )}
 
+                              {order.status === "picked_up" && canStartWashing(order) && (
+                                <button onClick={() => handleStatusUpdate(order.id, "washing")} className={ACTION_BTN} style={{ background: "#1C6E8C" }}>
+                                  <Droplets size={15} /> Start washing
+                                </button>
+                              )}
+
                               {order.status === "washing" && (
                                 <button onClick={() => handleStatusUpdate(order.id, "completed")} className={ACTION_BTN} style={{ background: "#3F6B47" }}>
                                   <CheckCircle2 size={15} /> Mark completed
                                 </button>
                               )}
 
-                              {(order.status === "completed" || deadEnd) && (
+                              {order.status === "completed" && (
+                                <>
+                                  <button onClick={() => handleStatusUpdate(order.id, "out_for_delivery")} className={ACTION_BTN} style={{ background: "#C2410C" }}>
+                                    <Truck size={15} /> Out for delivery
+                                  </button>
+                                  <button onClick={() => handleStatusUpdate(order.id, "delivered")} className={ACTION_BTN} style={{ background: "#047857" }}>
+                                    <PackageCheck size={15} /> Mark delivered
+                                  </button>
+                                </>
+                              )}
+
+                              {order.status === "out_for_delivery" && (
+                                <button onClick={() => handleStatusUpdate(order.id, "delivered")} className={ACTION_BTN} style={{ background: "#047857" }}>
+                                  <PackageCheck size={15} /> Mark delivered
+                                </button>
+                              )}
+
+                              {(order.status === "delivered" || deadEnd) && (
                                 <button onClick={() => handleArchive(order.id)} className={`${ACTION_BTN} bg-slate-700 hover:bg-slate-800`}>
                                   <Archive size={15} /> Archive
                                 </button>
