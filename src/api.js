@@ -296,6 +296,22 @@ export const markNotificationsRead = async () => {
   return res.data;
 };
 
+
+export const markNotificationRead = async (id) => {
+  const res = await API.patch(`notifications/${id}/read/`);
+  return res.data;
+};
+
+export const deleteNotification = async (id) => {
+  const res = await API.delete(`notifications/${id}/`);
+  return res.data;
+};
+
+export const clearNotifications = async (scope = "read") => {
+  const res = await API.delete("notifications/clear/", { params: { scope } });
+  return res.data;
+};
+
 // ===============================
 // 👤 PROFILE
 // ===============================
